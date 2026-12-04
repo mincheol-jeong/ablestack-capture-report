@@ -13,6 +13,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   build:
@@ -24,18 +25,12 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - name: Build the offline RPM
+      - name: Download the same tested 9.8 RPM
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          docker run --rm --platform linux/amd64 \
-            -v "$PWD:/workspace" -w /workspace rockylinux:9 bash linux/build-offline.sh "$ROCKY_TARGET"
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
-        with:
-          name: capture-report-rocky9-rpm
-          path: |
-            dist/ablestack-capture-report-*.el9*.x86_64.rpm
-            dist/ablestack-capture-report-*.el9*.x86_64.rpm.sha256
-          compression-level: 0
-          if-no-files-found: error
+          gh run download 47251018687 --name capture-report-rocky9-rpm --dir dist
+          (cd dist && sha256sum -c ./*.rpm.sha256)
       - name: Install and generate a report without network access
         run: |
           installer=("$PWD"/dist/ablestack-capture-report-*.el9*.x86_64.rpm)
@@ -49,17 +44,14 @@ jobs:
           ARG BASE_IMAGE
           FROM ${BASE_IMAGE}
           ARG ROCKY_TARGET
-          RUN if [ "$ROCKY_TARGET" = 9.8 ]; then \
-                dnf -y --noplugins --disablerepo='*' \
-                  --repofrompath=rocky98-base,https://download.rockylinux.org/vault/rocky/9.8/BaseOS/x86_64/kickstart/ \
-                  --repofrompath=rocky98-app,https://download.rockylinux.org/vault/rocky/9.8/AppStream/x86_64/kickstart/ \
-                  --enablerepo=rocky98-base,rocky98-app \
-                  --setopt=rocky98-base.gpgcheck=1 --setopt=rocky98-app.gpgcheck=1 \
-                  --setopt=rocky98-base.gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-Rocky-9 \
-                  --setopt=rocky98-app.gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-Rocky-9 install sudo; \
-              else \
-                dnf -y --noplugins --disablerepo='*' --enablerepo=baseos,appstream install sudo; \
-              fi && dnf clean all
+          RUN set -- --noplugins --disablerepo='*' \
+              --repofrompath=rocky98-base,https://download.rockylinux.org/vault/rocky/9.8/BaseOS/x86_64/os/ \
+              --repofrompath=rocky98-app,https://download.rockylinux.org/vault/rocky/9.8/AppStream/x86_64/os/ \
+              --enablerepo=rocky98-base,rocky98-app \
+              --setopt=rocky98-base.gpgcheck=1 --setopt=rocky98-app.gpgcheck=1 \
+              --setopt=rocky98-base.gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-Rocky-9 \
+              --setopt=rocky98-app.gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-Rocky-9 \
+              && dnf -y "$@" upgrade && dnf -y "$@" install sudo && dnf clean all
           DOCKERFILE
           # Allow Chromium's sandbox to start in the disposable, network-isolated test container.
           container=$(docker run -d --network none --cap-add SYS_ADMIN \
