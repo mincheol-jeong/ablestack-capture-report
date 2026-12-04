@@ -14,32 +14,35 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - name: Build the offline RPM
+      - name: Verify the published v1.2.0 RPM
         run: |
-          docker run --rm --platform linux/amd64 \
-            -v "$PWD:/workspace" -w /workspace rockylinux:9 bash linux/build-offline.sh
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
-        with:
-          name: capture-report-rocky9-rpm
-          path: |
-            dist/ablestack-capture-report-*.el9.x86_64.rpm
-            dist/ablestack-capture-report-*.el9.x86_64.rpm.sha256
-          compression-level: 0
-          if-no-files-found: error
+          mkdir -p dist
+          cd dist
+          asset=ablestack-capture-report-1.2.0-1.el9.x86_64.rpm
+          curl -fsSL --retry 3 -o "$asset" "https://github.com/mincheol-jeong/ablestack-capture-report/releases/download/v1.2.0/$asset"
+          echo "2818f6db9813b697fcd6fb6a1885d9aa5dde32537d1010984d761e5553aaa750  $asset" | sha256sum -c -
       - name: Install and generate a report without network access
         run: |
           installer=("$PWD"/dist/ablestack-capture-report-*.el9.x86_64.rpm)
           test "${#installer[@]}" = 1
           docker build -t capture-report-rocky9-test - <<'DOCKERFILE'
-          FROM rockylinux:9
-          RUN dnf -y --noplugins --disablerepo='*' --enablerepo=baseos,appstream install sudo && dnf clean all
+          FROM rockylinux/rockylinux@sha256:ed654c694190a670bb5c33f68995b862214fc96ffbdca95e07a8935ba0a3717d
+          RUN dnf -y --noplugins --disablerepo='*' \
+              --repofrompath=rocky98-base,https://download.rockylinux.org/vault/rocky/9.8/BaseOS/x86_64/os/ \
+              --repofrompath=rocky98-app,https://download.rockylinux.org/vault/rocky/9.8/AppStream/x86_64/os/ \
+              --enablerepo=rocky98-base,rocky98-app \
+              --setopt=rocky98-base.gpgcheck=1 --setopt=rocky98-app.gpgcheck=1 \
+              --setopt=rocky98-base.gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-Rocky-9 \
+              --setopt=rocky98-app.gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-Rocky-9 \
+              install sudo && dnf clean all
           DOCKERFILE
           # Allow Chromium's sandbox to start in the disposable, network-isolated test container.
           container=$(docker run -d --network none --cap-add SYS_ADMIN \
             --security-opt seccomp=unconfined --security-opt apparmor=unconfined \
             -v "${installer[0]}:/installer.rpm:ro" capture-report-rocky9-test sleep infinity)
           trap 'docker rm -f "$container" >/dev/null' EXIT
-          docker exec "$container" cat /etc/rocky-release
+          docker exec "$container" grep -F 'Rocky Linux release 9.8' /etc/rocky-release
+          docker exec "$container" rpm -qa --qf '%{NAME}.%{ARCH} %{VERSION}-%{RELEASE}\n' > "$RUNNER_TEMP/before.rpms"
           docker exec "$container" rpm -Uvh /installer.rpm
           docker exec "$container" rpm -V ablestack-capture-report
           docker exec "$container" useradd --create-home reporttest
@@ -47,6 +50,16 @@ jobs:
           docker exec --user reporttest --env HOME=/home/reporttest "$container" \
             /opt/ablestack-capture-report/CaptureReport.sh /opt/ablestack-capture-report/hci.example.json --check
           docker exec "$container" rpm -q python3 chromium chromedriver google-noto-sans-cjk-ttc-fonts
+          docker exec "$container" cat /etc/rocky-release
+          docker exec "$container" rpm -qa --qf '%{NAME}.%{ARCH} %{VERSION}-%{RELEASE}\n' > "$RUNNER_TEMP/after.rpms"
+          python3 - "$RUNNER_TEMP/before.rpms" "$RUNNER_TEMP/after.rpms" <<'PYTHON'
+          import sys
+          from pathlib import Path
+          before, after = (dict(line.split() for line in Path(path).read_text().splitlines()) for path in sys.argv[1:])
+          for name in sorted(before.keys() & after.keys()):
+              if before[name] != after[name]:
+                  print(f'Changed existing RPM: {name} {before[name]} -> {after[name]}')
+          PYTHON
           docker cp selftest.py "$container:/opt/ablestack-capture-report/selftest.py"
           docker cp linux/test-wizard.py "$container:/opt/ablestack-capture-report/test-wizard.py"
           docker exec --user reporttest --env HOME=/home/reporttest "$container" \
