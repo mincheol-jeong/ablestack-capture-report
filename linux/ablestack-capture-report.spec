@@ -5,8 +5,8 @@
 %global _binary_payload w3.zstdio
 
 Name:           ablestack-capture-report
-Version:        1.4.2
-Release:        2%{?dist}
+Version:        1.4.3
+Release:        1%{?dist}
 Summary:        ABLESTACK capture reports for offline Rocky Linux 9 systems
 License:        LicenseRef-CaptureReport AND LicenseRef-Bundled-RPMs
 URL:            https://github.com/mincheol-jeong/ablestack-capture-report

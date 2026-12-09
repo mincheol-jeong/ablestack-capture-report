@@ -1,18 +1,18 @@
 # 운영·개발 참고서
 
-[프로젝트 홈](../README.md) · [Windows 처음 사용하기](quickstart.md) · [Linux 설치 가이드](rocky9.md) · [v1.4.2 릴리스 노트](https://github.com/mincheol-jeong/ablestack-capture-report/releases/tag/v1.4.2)
+[프로젝트 홈](../README.md) · [Windows 처음 사용하기](quickstart.md) · [Linux 설치 가이드](rocky9.md) · [v1.4.3 릴리스 노트](https://github.com/mincheol-jeong/ablestack-capture-report/releases/tag/v1.4.3)
 
 ## Windows EXE 설정과 명령줄
 
-지원 대상은 Windows 10 이상과 Windows Server 2019 이상의 x64 환경입니다. Windows 10·11과 Windows Server 2022에서 실행을 확인했습니다. v1.4.2의 최신 EXE는 Windows Server 2022에서 폐쇄망 모드로 PPTX를 생성해 확인했습니다. Windows Server 2019 등 그 밖의 지원 대상 버전은 해당 환경에서 실행 테스트가 필요합니다.
+지원 대상은 Windows 10 이상과 Windows Server 2019 이상의 x64 환경입니다. Windows 10·11과 Windows Server 2022에서 실행을 확인했습니다. Windows Server 2019 등 그 밖의 지원 대상 버전은 해당 환경에서 실행 테스트가 필요합니다.
 
-관리 화면에 접속할 수 있는 Windows x64 PC에 `CaptureReport.exe`를 복사합니다. EXE 옆에 `site.json`이 없으면 더블클릭할 때 현장 설정 화면이 열립니다. HCI, VM, Standalone 중 하나를 선택하고 폐쇄망 여부, Windows 버전, 캡처용 브라우저를 입력합니다. 호스트 수, Cube별 IP와 포트, 마스터 호스트, Mold IP와 포트, 서비스 계정을 입력합니다. Wall은 Mold에 입력한 CCVM IP를 사용하며 포트와 계정을 입력합니다. Cube 계정을 호스트마다 다르게 쓰면 각 호스트의 이름, IP, 포트, 아이디, 비밀번호를 차례로 입력합니다. HCI에서는 Glue의 IP·포트·계정도 입력합니다. SCVM 접속은 호스트 순서에 따라 정해진 SSH 별칭을 사용합니다.
+관리 화면에 접속할 수 있는 Windows x64 PC에 `CaptureReport.exe`를 복사합니다. 더블클릭할 때마다 현장 설정 화면이 열립니다. HCI, VM, Standalone 중 하나를 선택하고 폐쇄망 여부, Windows 버전, 캡처용 브라우저를 입력합니다. 호스트 수, Cube별 IP와 포트, 마스터 호스트, Mold IP와 포트, 서비스 계정을 입력합니다. Wall은 Mold에 입력한 CCVM IP를 사용하며 포트와 계정을 입력합니다. Cube 계정을 호스트마다 다르게 쓰면 각 호스트의 이름, IP, 포트, 아이디, 비밀번호를 차례로 입력합니다. HCI에서는 Glue의 IP·포트·계정도 입력합니다. SCVM 접속은 호스트 순서에 따라 정해진 SSH 별칭을 사용합니다.
 
-포트에서 Enter를 누르면 Cube `19090`, Glue `18443`, Mold `18080`, Wall `18081`을 사용합니다. 현장 포트가 다르면 직접 입력합니다. 기존 `site.json`에 포트 번호나 전체 URL을 적어 둔 경우 그 값을 사용하고, 포트를 생략한 IP 설정에는 새 기본값을 적용합니다. IP는 IPv4 또는 IPv6 주소를 입력합니다.
+포트에서 Enter를 누르면 Cube `19090`, Glue `18443`, Mold `18080`, Wall `18081`을 사용합니다. 현장 포트가 다르면 직접 입력합니다. IP는 IPv4 또는 IPv6 주소를 입력합니다.
 
 새 현장 설정에서 신뢰되지 않는 HTTPS 인증서 허용의 기본값은 `y`입니다. 인증서 검증을 적용하려면 `n`을 입력합니다.
 
-작업명과 작업자는 보고서 표지에 표시합니다. 입력을 마치면 EXE 옆에 `site.json`을 저장하고 캡처를 시작합니다. 비밀번호는 입력할 때 숨겨지며 설정 JSON에 평문으로 저장됩니다. `site.json`이 있는 폴더에서 EXE를 더블클릭하면 기존 설정을 사용할지 묻습니다. 기존 설정을 사용하면 폐쇄망 여부와 Windows 버전의 기본값을 확인하고 이번 실행에 사용할 값을 고릅니다. 기존 설정에 작업자가 없으면 이번 보고서에 사용할 작업자를 입력합니다. `n`으로 새 입력을 완료하면 기존 파일을 `site.backup-*.json`으로 보관합니다. PPTX, 원본 PNG, 대상별 결과는 EXE 옆 `output/<실행번호>/`에 저장됩니다.
+작업명과 작업자는 보고서 표지에 표시합니다. 입력이 끝나면 바로 캡처를 시작합니다. 입력한 설정과 비밀번호는 표준 입력 파이프로 캡처 프로그램에 전달해 이번 실행에만 사용합니다. PPTX, 원본 PNG, 대상별 결과는 EXE 옆 `output/<실행번호>/`에 저장됩니다.
 
 `CaptureReport.exe`에는 Python, Playwright, greenlet, 캡처용 Chromium과 브라우저 지원 파일이 들어 있습니다. 패키지는 실행 파일 끝의 ZIP에 저장되며, 폐쇄망 모드에서 사용자 캐시에 설치할 때 읽습니다. 인터넷 연결 모드는 필요한 패키지를 처음 사용할 때 공식 배포처에서 내려받습니다. 두 모드 모두 패키지의 SHA-256을 확인하고 설치한 파일을 재사용합니다. Windows 10 모드의 자동 브라우저 선택은 Edge, Chrome 순이며 Windows 11 모드는 Chrome, Edge 순입니다. 둘 다 없으면 캡처용 Chromium을 사용합니다. 관리자 권한이나 ChromeDriver는 필요하지 않습니다.
 
@@ -20,20 +20,19 @@
 
 Windows 버전은 `auto`로 감지하거나 `10`, `11`을 지정할 수 있습니다. Windows 10 모드에서 브라우저가 자동 또는 Edge로 설정되어 있고 Playwright를 시작하지 못하면, 설치된 Microsoft Edge를 DevTools 대체 모드로 시작합니다. 캡처 전용 프로필과 로컬 프로세스 간 파이프를 사용합니다. 대체 모드에서는 `설치된 Microsoft Edge 사용 (DevTools 대체 모드)`가 표시됩니다.
 
-기존 `site.json`의 최상위에 `browser`, `network_mode`, `windows_version`을 설정할 수 있습니다. 통합 EXE에서 값이 생략된 경우 폐쇄망과 Windows 자동 감지를 기본으로 사용합니다. 명령줄의 `--browser`, `--network`, `--windows`는 해당 설정을 이번 실행에 우선 적용합니다. Chrome 또는 Edge를 직접 지정하면 해당 브라우저의 설치가 필요합니다.
+명령줄의 `--browser`, `--network`, `--windows`로 이번 실행에 사용할 브라우저, 폐쇄망 여부, Windows 호환 모드를 지정할 수 있습니다. 통합 EXE의 기본값은 브라우저 자동 선택, 폐쇄망, Windows 버전 자동 감지입니다. Chrome 또는 Edge를 직접 지정하면 해당 브라우저의 설치가 필요합니다.
 
-PowerShell에서 패키지를 미리 준비하거나, 설정 파일과 결과 폴더를 직접 지정할 수 있습니다. `--configure`는 입력 화면을 열어 새 설정 파일만 저장합니다.
+PowerShell에서 패키지를 미리 준비하거나, 이번 실행의 입력 옵션과 결과 폴더를 지정할 수 있습니다.
 
 ```powershell
 .\CaptureReport.exe --install
 .\CaptureReport.exe --install --network offline --windows 10
 .\CaptureReport.exe --install --network online --windows auto
-.\CaptureReport.exe --configure --config .\site-new.json
 .\CaptureReport.exe --browser edge
 .\CaptureReport.exe --browser chrome
 .\CaptureReport.exe --operator "홍길동"
-.\CaptureReport.exe --config .\site.json --check
-.\CaptureReport.exe --config .\site.json --out .\output
+.\CaptureReport.exe --check
+.\CaptureReport.exe --out .\output
 ```
 
 캐시는 `%LOCALAPPDATA%\ABLESTACK\CaptureReport`에 있습니다. 먼저 패키지 설치 여부를 확인하며, 같은 버전의 필수 파일이 준비되어 있으면 설치를 건너뜁니다. 캡처 프로그램 파일과 패키지는 별도로 저장하므로 EXE를 업데이트해도 같은 버전의 패키지를 재사용합니다. 인터넷 연결 모드에서는 패키지 준비에 Python 배포 서버, PyPI 파일 서버와 Playwright 브라우저 CDN을 사용합니다.
@@ -49,15 +48,15 @@ python3 prepare_offline_packages.py --launcher dist/.CaptureReport-launcher.exe 
 
 ## Linux에서 실행 준비
 
-Rocky Linux 9.8·9.9 기반 x86_64의 폐쇄망 설치에는 [배포용 RPM](rocky9.md)을 사용합니다. RPM 설치 후 작업 폴더에서 `/usr/share/ablestack/CaptureReport.sh`를 실행합니다. 필요한 패키지는 내장된 로컬 저장소에서 준비하며, 이어서 기존 설정을 사용할지 묻거나 새 설정을 터미널로 입력받습니다.
+Rocky Linux 9.8·9.9 기반 x86_64의 폐쇄망 설치에는 [배포용 RPM](rocky9.md)을 사용합니다. RPM 설치 후 작업 폴더에서 `/usr/share/ablestack/CaptureReport.sh`를 실행합니다. 필요한 패키지는 내장된 로컬 저장소에서 준비하며, 실행할 때마다 현장 설정을 터미널에서 입력받습니다.
 
 ABLESTACK OS에서는 `aspkg -Uvh`로 RPM을 설치합니다. 실행 스크립트는 설치된 패키지를 `aspkg`로 확인하고 누락된 패키지를 `aspm`으로 설치합니다. 명령이 필요하지만 찾을 수 없으면 해당 명령의 이름을 표시하고 중단합니다.
 
-Rocky Linux 9.8 기반은 `1.4.2-2.el9_8` RPM을 사용합니다. 누락된 의존성을 채우기 위해 기존 glibc, Python 등 설치된 패키지의 버전 변경이나 제거가 필요하면 설치를 중단합니다. Rocky Linux 9.9 기반은 `1.4.2-2.el9_9` RPM을 사용합니다.
+Rocky Linux 9.8 기반은 `1.4.3-1.el9_8` RPM을 사용합니다. 누락된 의존성을 채우기 위해 기존 glibc, Python 등 설치된 패키지의 버전 변경이나 제거가 필요하면 설치를 중단합니다. Rocky Linux 9.9 기반은 `1.4.3-1.el9_9` RPM을 사용합니다.
 
 관리 PC에서 대상 주소에 접속할 수 있어야 합니다. Python 3.9 이상, curl, Chromium 또는 Google Chrome, 호환되는 ChromeDriver가 필요합니다. 별도의 pip 패키지나 Microsoft Office는 필요하지 않습니다.
 
-RPM으로 설치한 도구는 `root`와 일반 사용자 모두 실행할 수 있습니다. `root`로 실행하면 설정·보고서는 `root` 권한으로 저장되고, ChromeDriver와 브라우저는 `ablestack-capture` 시스템 계정으로 실행됩니다. 브라우저 실행 파일을 직접 지정할 때는 이 계정도 읽고 실행할 수 있는 경로를 사용하세요.
+RPM으로 설치한 도구는 `root`와 일반 사용자 모두 실행할 수 있습니다. `root`로 실행하면 보고서는 `root` 권한으로 저장되고, ChromeDriver와 브라우저는 `ablestack-capture` 시스템 계정으로 실행됩니다. 브라우저 실행 파일을 직접 지정할 때는 이 계정도 읽고 실행할 수 있는 경로를 사용하세요.
 
 일반 Rocky Linux에서 소스를 직접 실행할 때 필요한 패키지 설치 예시입니다. 이 방법은 EPEL 저장소에 접속할 수 있는 환경에서 사용합니다.
 
@@ -75,16 +74,18 @@ export CHROME_BIN=/path/to/chrome
 export CHROMEDRIVER=/path/to/chromedriver
 ```
 
-## 현장 JSON 작성
+## 고급 설정 파일을 직접 지정하는 경우
 
-저장소를 내려받은 뒤 프로젝트 폴더에서 구성에 맞는 예시를 복사합니다. 아래는 HCI 예시입니다.
+화면 선택자나 별도 대시보드 URL을 지정할 때는 구성에 맞는 예시를 직접 복사해 사용할 수 있습니다. 아래는 HCI 예시입니다.
 
 ```bash
-install -m 600 hci.example.json site.json
-vi site.json
+install -m 600 hci.example.json capture-settings.json
+vi capture-settings.json
 ```
 
-VM은 `vm.example.json`, Standalone은 `standalone.example.json`을 사용합니다. 예시 IP는 문서용 주소입니다. 캡처할 장비의 실제 주소로 바꿉니다. `CHANGE_ME`는 실제 비밀번호로 변경합니다.
+VM은 `vm.example.json`, Standalone은 `standalone.example.json`을 사용합니다. 예시 IP는 캡처할 장비의 주소로 바꾸고, 비밀번호는 각 계정의 `password_env`에 지정한 환경 변수로 제공합니다.
+
+Windows에서는 `.\CaptureReport.exe --config .\capture-settings.json`으로 직접 지정한 파일을 사용합니다. 포트를 생략한 IP 항목에는 기본 포트를 적용합니다.
 
 | 항목 | 입력 방법 |
 |---|---|
@@ -93,7 +94,7 @@ VM은 `vm.example.json`, Standalone은 `standalone.example.json`을 사용합니
 | `deployment_type` | `hci`, `vm`, `standalone` 중 하나입니다. |
 | `network_mode` | Windows EXE의 패키지 준비 방식입니다. `offline`은 폐쇄망, `online`은 인터넷 연결입니다. |
 | `windows_version` | Windows EXE의 브라우저 호환성 모드입니다. 문자열 `"auto"`, `"10"`, `"11"` 중 하나입니다. |
-| `accounts` | 계정 이름마다 `username`과 `password`를 입력합니다. 비밀번호에 큰따옴표 또는 역슬래시가 있으면 JSON 규칙에 맞게 이스케이프합니다. |
+| `accounts` | 계정 이름마다 `username`과 비밀번호를 제공할 환경 변수 이름인 `password_env`를 지정합니다. |
 | `hosts` | 호스트마다 항목을 하나씩 추가합니다. 각 항목의 `name`은 보고서에 표시합니다. |
 | `ip` 또는 `url` | IP만 입력하면 표 아래 기본 주소를 사용합니다. `url`을 입력하면 해당 주소를 우선 사용합니다. |
 | `port` | 1~65535 사이의 정수입니다. 생략하면 서비스 기본 포트를 사용합니다. 전체 `url`을 쓰는 경우에는 URL 안에서 포트를 지정합니다. |
@@ -153,9 +154,9 @@ Mold의 기본 주소는 HTTP이고 Wall은 HTTPS입니다. 현장 포트가 다
 }
 ```
 
-**비밀번호를 파일에서 분리하는 경우**
+**고급 설정의 비밀번호 입력**
 
-계정의 `password` 대신 `password_env`로 실행 환경 변수의 이름을 지정할 수 있습니다. 두 필드 중 하나만 사용합니다.
+`password_env`에 지정한 변수를 실행 전에 설정합니다. 아래 예시는 Bash에서 비밀번호를 화면에 표시하지 않고 입력받습니다.
 
 ```json
 {"username": "cube-admin", "password_env": "CUBE_REPORT_PASSWORD"}
@@ -170,18 +171,18 @@ export CUBE_REPORT_PASSWORD="$(python3 -c 'from getpass import getpass; print(ge
 RPM을 설치했다면 보고서를 저장할 폴더에서 다음 명령을 사용합니다. `--check`는 로그인 없이 설정과 캡처 대상을 확인합니다. 실행에 필요한 패키지가 빠졌다면 스크립트가 먼저 내장 저장소에서 설치합니다.
 
 ```bash
-ablestack-capture-report site.json --check
-ablestack-capture-report site.json --out ./output
+ablestack-capture-report capture-settings.json --check
+ablestack-capture-report capture-settings.json --out ./output
 ```
 
 소스 폴더에서 직접 실행할 때는 다음 명령을 사용합니다.
 
 ```bash
 # 실제 로그인 없이 구성과 캡처 대상을 확인합니다.
-python3 capture_report.py site.json --check
+python3 capture_report.py capture-settings.json --check
 
 # 로그인하고 화면별 PNG와 PPTX 보고서를 만듭니다.
-python3 capture_report.py site.json --out ./output
+python3 capture_report.py capture-settings.json --out ./output
 ```
 
 실행할 때마다 별도 폴더가 생성됩니다.
@@ -195,7 +196,7 @@ python3 capture_report.py site.json --out ./output
 
 종료 코드는 모두 성공하면 `0`, 실패한 대상이 있는 보고서를 생성하면 `1`, 설정 또는 출력 오류가 발생하면 `2`입니다. 주소는 스킴, 호스트, 포트까지만 기록합니다. 로그인 자격 증명과 URL의 경로, 쿼리 및 해시는 메타데이터에서 제외합니다. 원본 PNG에는 브라우저 화면에 표시된 정보가 들어갑니다.
 
-v1.4.2의 최신 서식에서는 캡처 및 추가 증빙 슬라이드 하단의 그림 캡션과 작업 결과 영역을 제거했습니다. [보고서 예시](../README.md#보고서-예시)
+[보고서 예시](../README.md#보고서-예시)에서 캡처 화면과 작업 상세 정보의 배치를 볼 수 있습니다.
 
 ## 현장 시험 사진 추가
 
@@ -203,7 +204,7 @@ HA(고가용성), 네트워크 이중화, 전원 이중화 같은 기능 테스�
 
 시험 중 찍은 사진을 보고서 생성 시 함께 넣으려면 `verification_evidence`에 PNG를 등록합니다. 등록 순서대로 사진 한 장당 슬라이드 한 장이 추가됩니다.
 
-아래 배열을 현장 `site.json`의 최상위 객체에 추가합니다. `png`의 상대 경로는 `site.json`을 기준으로 해석합니다. `note`에는 실제 관찰 결과나 시험 단계를 입력할 수 있습니다. `category`는 `설치`, `네트워크 이중화`, `물리 전원 케이블 이중화`, `HA(고가용성)` 중 하나입니다.
+아래 배열을 직접 지정할 설정 파일의 최상위 객체에 추가합니다. `png`의 상대 경로는 그 설정 파일이 있는 폴더를 기준으로 해석합니다. `note`에는 실제 관찰 결과나 시험 단계를 입력할 수 있습니다. `category`는 `설치`, `네트워크 이중화`, `물리 전원 케이블 이중화`, `HA(고가용성)` 중 하나입니다.
 
 ```json
 "verification_evidence": [

@@ -17,6 +17,10 @@ from uuid import uuid4
 from selftest import handler_for, scenario_config, verify_run
 
 
+def verify_no_setup_files(folder, expected):
+    assert {path.name for path in folder.iterdir()} == expected
+
+
 def run_wizard(folder, responses, expected_code):
     master, slave = pty.openpty()
     process = subprocess.Popen(
@@ -67,21 +71,22 @@ def run_test():
         config_path = folder / "site.json"
         deployment = "Deployment type (1 HCI / 2 VM / 3 Standalone)"
         run_wizard(folder, [(deployment, None)], 2)
-        assert not config_path.exists()
+        verify_no_setup_files(folder, set())
 
         unused.bind(("127.0.0.1", 0))
         port = unused.getsockname()[1]
         config, expected = scenario_config("hci-dashboards", f"http://127.0.0.1:{server.server_port}",
                                            password, token, f"http://127.0.0.1:{port}/")
-        original = json.dumps(config).encode()
-        config_path.write_bytes(original)
         worker = Thread(target=server.serve_forever, daemon=True)
         worker.start()
         try:
-            reuse = "Use the existing site.json file? (y/n) [y]"
-            logs = run_wizard(folder, [(reuse, "y")], 0)
+            result = subprocess.run(
+                ["ablestack-capture-report", "-"], cwd=folder, input=json.dumps(config),
+                capture_output=True, text=True, check=True, timeout=90,
+            )
+            logs = result.stdout + result.stderr
             assert password not in logs and token not in logs
-            assert config_path.read_bytes() == original
+            verify_no_setup_files(folder, {"output"})
             report = next((folder / "output").glob("*/report.pptx"))
             verify_run(report.parent, expected, [password, token], False)
             assert report.stat().st_uid == os.geteuid()
@@ -89,8 +94,11 @@ def run_test():
             server.shutdown()
             worker.join()
 
+        # A file left by an older version must not take over the interactive setup.
+        original = b"legacy configuration ignored"
+        config_path.write_bytes(original)
         responses = [
-            (reuse, "n"), (deployment, "1"), ("Project name [ABLESTACK]", "Rocky HCI"),
+            (deployment, "1"), ("Project name [ABLESTACK]", "Rocky HCI"),
             ("Operator", "Operator"), ("Number of hosts", "2"),
             ("Allow untrusted HTTPS certificates from site equipment? (y/n) [y]", ""),
             ("Use the same account for all Cube hosts? (y/n) [y]", "n"),
@@ -112,19 +120,22 @@ def run_test():
         ])
         logs = run_wizard(folder, responses, 1)
         assert password not in logs
-        saved = json.loads(config_path.read_text())
-        assert config_path.stat().st_mode & 0o777 == 0o600
-        assert next(folder.glob("site.backup-*.json")).read_bytes() == original
-        assert saved["deployment_type"] == "hci" and saved["master_host"] == "ablecube2"
-        assert [host["port"] for host in saved["hosts"]] == [19090, port]
-        assert [host["account"] for host in saved["hosts"]] == ["cockpit_1", "cockpit_2"]
-        assert saved["services"]["glue"]["port"] == 18443
-        assert saved["services"]["mold"]["port"] == 18080
-        assert saved["services"]["wall"]["port"] == 18081 and "ip" not in saved["services"]["wall"]
-        assert saved["services"]["glue"]["ip"] == "127.0.0.1"
+        verify_no_setup_files(folder, {"site.json", "output"})
+        assert config_path.read_bytes() == original
+        results = [path.read_text() for path in (folder / "output").glob("*/results.json")]
+        assert all(password not in text and token not in text for text in results)
+        saved = next(result for text in results if (result := json.loads(text))["project"] == "Rocky HCI")
+        assert saved["deployment_type"] == "HCI" and saved["operator"] == "Operator"
+        expected_endpoints = {
+            f"https://127.0.0.1:{port}", "https://127.0.0.1:19090", "https://127.0.0.1:18443",
+            "http://127.0.0.1:18080", "https://127.0.0.1:18081",
+        }
+        assert {target["endpoint"] for target in saved["targets"]} == expected_endpoints
+        ccvm = next(row for row in saved["targets"] if row.get("screen") == "CCVM 터미널")
+        assert ccvm["name"].startswith("ablecube2")
         assert len(list((folder / "output").glob("*/report.pptx"))) == 2
         print(f"Rocky Linux wizard verified for UID {os.geteuid()}: "
-              "setup, backup, password masking, and PPTX generation")
+              "input without a configuration file, password masking, and PPTX generation")
 
 
 if __name__ == "__main__":

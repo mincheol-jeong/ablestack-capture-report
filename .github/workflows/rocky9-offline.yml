@@ -49,7 +49,11 @@ jobs:
               1.2.0|1.3.0|1.4.0|1.4.1) previous_dist_tag=el9 ;;
             esac
           fi
-          url="https://github.com/mincheol-jeong/ablestack-capture-report/releases/download/v$UPGRADE_FROM/ablestack-capture-report-$UPGRADE_FROM-1.$previous_dist_tag.x86_64.rpm"
+          previous_release=1
+          if [[ "$UPGRADE_FROM" == 1.4.2 ]]; then
+            previous_release=2
+          fi
+          url="https://github.com/mincheol-jeong/ablestack-capture-report/releases/download/v$UPGRADE_FROM/ablestack-capture-report-$UPGRADE_FROM-$previous_release.$previous_dist_tag.x86_64.rpm"
           curl --fail --location --retry 3 --output "$RUNNER_TEMP/previous.rpm" "$url"
           checksum=$(curl --fail --location --retry 3 "$url.sha256" | cut -d ' ' -f 1)
           printf '%s  %s\n' "$checksum" "$RUNNER_TEMP/previous.rpm" | sha256sum --check

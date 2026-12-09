@@ -2,12 +2,9 @@ package main
 
 import (
 	"bufio"
-	"encoding/json"
-	"errors"
 	"fmt"
 	"net/netip"
 	"os"
-	"path/filepath"
 	"runtime"
 	"strconv"
 	"strings"
@@ -49,85 +46,18 @@ type siteSetup struct {
 	err   error
 }
 
-func createSiteConfig(input *bufio.Reader, path string, options executionOptions, replace bool) error {
-	if !replace {
-		if _, err := os.Lstat(path); err == nil {
-			return consoleError("설정 파일이 이미 있습니다. --configure --config 옵션으로 새 파일을 지정하세요", "The configuration file already exists. Use --configure --config to choose a new file.")
-		} else if !os.IsNotExist(err) {
-			return err
-		}
-	}
+func promptForSite(input *bufio.Reader, options executionOptions, operator string) (siteConfig, error) {
 	fd := int(os.Stdin.Fd())
 	if !term.IsTerminal(fd) {
-		return consoleError("터미널에서 설정을 실행하세요", "Run the setup in a terminal.")
+		return siteConfig{}, consoleError("터미널에서 설정을 실행하세요", "Run the setup in a terminal.")
 	}
 	fmt.Println(consoleText("ABLESTACK 현장 설정", "ABLESTACK site setup"))
-	fmt.Println(consoleText("입력한 계정 정보는 설정 JSON에 평문으로 저장됩니다.", "Credentials are stored as plain text in the configuration JSON."))
 	wizard := siteSetup{input: input, fd: fd}
-	config := wizard.collect(options)
-	if wizard.err != nil {
-		return wizard.err
-	}
-	data, err := json.MarshalIndent(config, "", "  ")
-	if err != nil {
-		return err
-	}
-	data = append(data, '\n')
-	if replace {
-		backup, err := replaceSiteConfig(path, data)
-		if err != nil {
-			return err
-		}
-		fmt.Printf(consoleText("기존 설정을 백업했습니다. %s\n", "Previous configuration backed up to %s\n"), backup)
-	} else if err := writeNewFile(path, data); err != nil {
-		return err
-	}
-	fmt.Printf(consoleText("설정을 저장했습니다. %s\n", "Configuration saved to %s\n"), path)
-	return nil
+	config := wizard.collect(options, operator)
+	return config, wizard.err
 }
 
-func replaceSiteConfig(path string, data []byte) (string, error) {
-	lock := path + ".lock"
-	if err := writeNewFile(lock, nil); err != nil {
-		return "", fmt.Errorf(consoleText("설정 파일 변경을 시작하지 못했습니다: %w", "Could not lock the configuration for changes: %w"), err)
-	}
-	defer os.Remove(lock)
-
-	directory := filepath.Dir(path)
-	staged, err := writeTempConfig(directory, ".site-new-*.json", data)
-	if err != nil {
-		return "", err
-	}
-	defer os.Remove(staged)
-
-	previous, err := os.ReadFile(path)
-	if err != nil {
-		return "", err
-	}
-	backup, err := writeTempConfig(directory, "site.backup-*.json", previous)
-	if err != nil {
-		return "", err
-	}
-	if err := os.Rename(staged, path); err != nil {
-		return "", fmt.Errorf(consoleText("새 설정을 저장하지 못했습니다. 기존 설정 백업 %s: %w", "Could not save the new configuration. Previous configuration backup at %s: %w"), backup, err)
-	}
-	return backup, nil
-}
-
-func writeTempConfig(directory, pattern string, data []byte) (string, error) {
-	file, err := os.CreateTemp(directory, pattern)
-	if err != nil {
-		return "", err
-	}
-	_, writeErr := file.Write(data)
-	if err := errors.Join(writeErr, file.Close()); err != nil {
-		os.Remove(file.Name())
-		return "", err
-	}
-	return file.Name(), nil
-}
-
-func (w *siteSetup) collect(options executionOptions) siteConfig {
+func (w *siteSetup) collect(options executionOptions, operator string) siteConfig {
 	modes := map[string]string{"1": "hci", "2": "vm", "3": "standalone"}
 	mode := modes[w.ask(consoleText("구성 유형 (1 HCI / 2 VM / 3 Standalone)", "Deployment type (1 HCI / 2 VM / 3 Standalone)"), "", consoleText("1, 2, 3 중 하나를 입력하세요.", "Enter 1, 2, or 3."), func(value string) bool {
 		return modes[value] != ""
@@ -150,10 +80,14 @@ func (w *siteSetup) collect(options executionOptions) siteConfig {
 	if mode == "hci" {
 		minHosts = 0
 	}
+	project := w.ask(consoleText("작업명", "Project name"), "ABLESTACK", consoleText("작업명을 50자 이하로 입력하세요.", "Enter a project name of up to 50 characters."), textWithin(50))
+	if operator == "" {
+		operator = w.ask(consoleText("작업자", "Operator"), "", consoleText("작업자를 50자 이하로 입력하세요.", "Enter an operator name of up to 50 characters."), textWithin(50))
+	}
 	config := siteConfig{
 		executionOptions: options,
-		Project:          w.ask(consoleText("작업명", "Project name"), "ABLESTACK", consoleText("작업명을 50자 이하로 입력하세요.", "Enter a project name of up to 50 characters."), textWithin(50)),
-		Operator:         w.ask(consoleText("작업자", "Operator"), "", consoleText("작업자를 50자 이하로 입력하세요.", "Enter an operator name of up to 50 characters."), textWithin(50)),
+		Project:          project,
+		Operator:         operator,
 		DeploymentType:   mode,
 		CaptureDetails:   true,
 		Accounts:         make(map[string]siteAccount),

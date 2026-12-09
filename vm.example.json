@@ -7,15 +7,15 @@
   "accounts": {
     "cockpit": {
       "username": "cube-admin",
-      "password": "CHANGE_ME"
+      "password_env": "CUBE_REPORT_PASSWORD"
     },
     "mold": {
       "username": "admin",
-      "password": "CHANGE_ME"
+      "password_env": "MOLD_REPORT_PASSWORD"
     },
     "wall": {
       "username": "admin",
-      "password": "CHANGE_ME"
+      "password_env": "WALL_REPORT_PASSWORD"
     }
   },
   "hosts": [

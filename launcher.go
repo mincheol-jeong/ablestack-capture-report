@@ -60,7 +60,7 @@ func main() {
 	if runtime.GOOS == "linux" {
 		code, err = runLinux(input)
 	} else {
-		code, err = run(input, interactive)
+		code, err = run(input)
 	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, consoleText("실행 오류:", "Error:"), err)
@@ -72,12 +72,11 @@ func main() {
 	os.Exit(code)
 }
 
-func run(input *bufio.Reader, interactive bool) (int, error) {
-	config := flag.String("config", "", consoleText("현장 설정 JSON (기본값: EXE 옆 site.json)", "Site configuration JSON (default: site.json next to the EXE)"))
+func run(input *bufio.Reader) (int, error) {
+	config := flag.String("config", "", consoleText("직접 지정할 현장 설정 JSON (선택 사항)", "Optional path to a site configuration JSON"))
 	output := flag.String("out", "", consoleText("결과 폴더 (기본값: EXE 옆 output)", "Results directory (default: output next to the EXE)"))
 	check := flag.Bool("check", false, consoleText("설정과 캡처 목록 확인", "Validate the configuration and list capture targets"))
 	install := flag.Bool("install", false, consoleText("필요한 패키지와 브라우저 준비", "Prepare the required packages and browser"))
-	configure := flag.Bool("configure", false, consoleText("새 현장 설정만 작성", "Create a new site configuration"))
 	var overrides executionOptions
 	flag.StringVar(&overrides.Browser, "browser", "", consoleText("캡처 브라우저 (auto, chrome, edge)", "Capture browser (auto, chrome, edge)"))
 	flag.StringVar(&overrides.NetworkMode, "network", "", consoleText("패키지 준비 방식 (offline, online)", "Package installation mode (offline, online)"))
@@ -93,52 +92,54 @@ func run(input *bufio.Reader, interactive bool) (int, error) {
 	if err := overrides.validate(); err != nil {
 		return 2, err
 	}
+	if !*install && *operator != "" && !textWithin(50)(*operator) {
+		return 2, consoleError("작업자를 50자 이하로 입력하세요", "Enter an operator name of up to 50 characters.")
+	}
 	executable, err := os.Executable()
 	if err != nil {
 		return 2, err
 	}
 	folder := filepath.Dir(executable)
-	if *config == "" {
-		*config = filepath.Join(folder, "site.json")
-	}
 	if *output == "" {
 		*output = filepath.Join(folder, "output")
-	}
-	configPath, err := filepath.Abs(*config)
-	if err != nil {
-		return 2, err
-	}
-	if *configure {
-		if *install || *check {
-			return 2, consoleError("--configure는 --install 또는 --check와 따로 실행합니다", "Run --configure separately from --install and --check.")
-		}
-		if err := createSiteConfig(input, configPath, overrides, false); err != nil {
-			return 2, err
-		}
-		return 0, nil
 	}
 	outputPath, err := filepath.Abs(*output)
 	if err != nil {
 		return 2, err
 	}
-	args := []string{configPath, "--out", outputPath}
-	var existing bool
-	if *install {
-		args = []string{"--prepare"}
-	} else {
-		existing, err = ensureSiteConfig(input, configPath, overrides, interactive)
+	configPath := "-"
+	var settings executionOptions
+	var session []byte
+	if *config != "" {
+		configPath, err = filepath.Abs(*config)
 		if err != nil {
 			return 2, err
 		}
-	}
-	if *check && !*install {
-		args = append(args, "--check")
-	}
-	var settings siteOptions
-	if !*install || overrides.Browser == "" || overrides.NetworkMode == "" || overrides.WindowsVersion == "" {
-		settings, err = readSiteOptions(configPath, *install)
+		settings, err = readSiteOptions(configPath)
 		if err != nil {
 			return 2, err
+		}
+	} else if !*install {
+		site, err := promptForSite(input, overrides, *operator)
+		if err != nil {
+			return 2, err
+		}
+		settings = site.executionOptions
+		session, err = json.Marshal(site)
+		if err != nil {
+			return 2, err
+		}
+		defer clear(session)
+	}
+	args := []string{configPath, "--out", outputPath}
+	if *install {
+		args = []string{"--prepare"}
+	} else {
+		if *check {
+			args = append(args, "--check")
+		}
+		if *config != "" && *operator != "" {
+			args = append(args, "--operator", *operator)
 		}
 	}
 	execution := executionOptions{
@@ -148,25 +149,6 @@ func run(input *bufio.Reader, interactive bool) (int, error) {
 	}
 	if err := execution.validate(); err != nil {
 		return 2, err
-	}
-	if interactive {
-		prompt := siteSetup{input: input}
-		if existing {
-			execution.NetworkMode = prompt.networkMode(execution.NetworkMode)
-			execution.WindowsVersion = prompt.windowsVersion(execution.WindowsVersion)
-		}
-		if settings.Operator == "" && *operator == "" {
-			*operator = prompt.ask(consoleText("이번 보고서의 작업자", "Operator for this report"), "", consoleText("작업자를 50자 이하로 입력하세요.", "Enter an operator name of up to 50 characters."), textWithin(50))
-		}
-		if prompt.err != nil {
-			return 2, prompt.err
-		}
-	}
-	if !*install && *operator != "" {
-		if !textWithin(50)(*operator) {
-			return 2, consoleError("작업자를 50자 이하로 입력하세요", "Enter an operator name of up to 50 characters.")
-		}
-		args = append(args, "--operator", *operator)
 	}
 	args = append(args, "--browser", execution.Browser)
 	offline := execution.NetworkMode == "offline"
@@ -227,11 +209,14 @@ func run(input *bufio.Reader, interactive bool) (int, error) {
 		"ABLESTACK_PREFER_EDGE="+strconv.FormatBool(version == "10"),
 		consoleLanguageEnv+"="+consoleLanguage(),
 		"DEBUG=", "PWDEBUG=", "PLAYWRIGHT_NODEJS_PATH=")
-	return runCaptureCommand(command)
+	return runCaptureCommand(command, session)
 }
 
-func runCaptureCommand(command *exec.Cmd) (int, error) {
+func runCaptureCommand(command *exec.Cmd, session []byte) (int, error) {
 	command.Stdin, command.Stdout, command.Stderr = os.Stdin, os.Stdout, os.Stderr
+	if session != nil {
+		command.Stdin = bytes.NewReader(session)
+	}
 	if err := command.Run(); err != nil {
 		if exited, ok := err.(*exec.ExitError); ok {
 			return exited.ExitCode(), nil
@@ -241,39 +226,9 @@ func runCaptureCommand(command *exec.Cmd) (int, error) {
 	return 0, nil
 }
 
-func ensureSiteConfig(input *bufio.Reader, path string, options executionOptions, interactive bool) (bool, error) {
-	info, err := os.Stat(path)
-	if err != nil {
-		if interactive && os.IsNotExist(err) {
-			return false, createSiteConfig(input, path, options, false)
-		}
-		return false, err
-	}
-	if !info.Mode().IsRegular() {
-		return false, fmt.Errorf(consoleText("현장 설정 경로에 JSON 파일을 지정하세요: %s", "Choose a JSON file for the site configuration: %s"), path)
-	}
-	if !interactive {
-		return false, nil
-	}
-	prompt := siteSetup{input: input}
-	if prompt.yes(consoleText("기존 site.json 파일을 사용하시겠습니까?", "Use the existing site.json file?"), true) || prompt.err != nil {
-		return true, prompt.err
-	}
-	fmt.Println(consoleText("새 설정을 저장할 때 기존 파일을 백업합니다.", "The current file will be backed up when the new configuration is saved."))
-	return false, createSiteConfig(input, path, options, true)
-}
-
-type siteOptions struct {
-	executionOptions
-	Operator string `json:"operator"`
-}
-
-func readSiteOptions(path string, allowMissing bool) (siteOptions, error) {
-	var config siteOptions
+func readSiteOptions(path string) (executionOptions, error) {
+	var config executionOptions
 	data, err := os.ReadFile(path)
-	if allowMissing && os.IsNotExist(err) {
-		return config, nil
-	}
 	if err != nil {
 		return config, err
 	}

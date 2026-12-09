@@ -4,15 +4,15 @@ ABLESTACK 관리 화면에 접속해 필요한 화면을 찍고 **PowerPoint 보
 
 ## 최신 배포 파일
 
-**v1.4.2**의 Windows EXE와 Linux RPM입니다. Linux는 ABLESTACK OS의 기반 버전이나 일반 Rocky Linux의 버전에 맞는 파일을 선택하세요. **[v1.4.2 릴리스 노트](https://github.com/mincheol-jeong/ablestack-capture-report/releases/tag/v1.4.2)** · [전체 버전별 변경 사항](https://github.com/mincheol-jeong/ablestack-capture-report/releases)
+**v1.4.3**의 Windows EXE와 Linux RPM입니다. Linux는 ABLESTACK OS의 기반 버전이나 일반 Rocky Linux의 버전에 맞는 파일을 선택하세요. **[v1.4.3 릴리스 노트](https://github.com/mincheol-jeong/ablestack-capture-report/releases/tag/v1.4.3)** · [전체 버전별 변경 사항](https://github.com/mincheol-jeong/ablestack-capture-report/releases)
 
 | 실행 환경 | 다운로드 | 설치·실행 가이드 |
 | --- | --- | --- |
-| Windows 10 이상, Windows Server 2019 이상 (x64) | [CaptureReport.exe](https://github.com/mincheol-jeong/ablestack-capture-report/releases/download/v1.4.2/CaptureReport.exe) | [Windows 처음 사용하기](docs/quickstart.md) |
-| Rocky Linux 9.8 기반 (x86_64) | [`1.4.2-2.el9_8` RPM](https://github.com/mincheol-jeong/ablestack-capture-report/releases/download/v1.4.2/ablestack-capture-report-1.4.2-2.el9_8.x86_64.rpm) | [Linux 설치 가이드](docs/rocky9.md) |
-| Rocky Linux 9.9 기반 (x86_64) | [`1.4.2-2.el9_9` RPM](https://github.com/mincheol-jeong/ablestack-capture-report/releases/download/v1.4.2/ablestack-capture-report-1.4.2-2.el9_9.x86_64.rpm) | [Linux 설치 가이드](docs/rocky9.md) |
+| Windows 10 이상, Windows Server 2019 이상 (x64) | [CaptureReport.exe](https://github.com/mincheol-jeong/ablestack-capture-report/releases/download/v1.4.3/CaptureReport.exe) | [Windows 처음 사용하기](docs/quickstart.md) |
+| Rocky Linux 9.8 기반 (x86_64) | [`1.4.3-1.el9_8` RPM](https://github.com/mincheol-jeong/ablestack-capture-report/releases/download/v1.4.3/ablestack-capture-report-1.4.3-1.el9_8.x86_64.rpm) | [Linux 설치 가이드](docs/rocky9.md) |
+| Rocky Linux 9.9 기반 (x86_64) | [`1.4.3-1.el9_9` RPM](https://github.com/mincheol-jeong/ablestack-capture-report/releases/download/v1.4.3/ablestack-capture-report-1.4.3-1.el9_9.x86_64.rpm) | [Linux 설치 가이드](docs/rocky9.md) |
 
-Windows 10·11 및 Windows Server 2022에서 실행을 확인했고, 최신 EXE의 폐쇄망 PPTX 생성은 Windows Server 2022에서 확인했습니다. Windows Server 2019 등 그 밖의 지원 대상 버전은 해당 환경에서 실행 테스트가 필요합니다.
+Windows 10·11 및 Windows Server 2022에서 실행을 확인했습니다. Windows Server 2019 등 그 밖의 지원 대상 버전은 해당 환경에서 실행 테스트가 필요합니다.
 
 Linux는 Rocky Linux 9.8·9.9 컨테이너에서 폐쇄망 설치와 PPTX 생성을 확인했습니다. 9.8용 RPM은 설치된 `glibc`와 Python 등 기존 시스템 패키지의 버전을 보존합니다.
 
@@ -39,13 +39,13 @@ Linux는 Rocky Linux 9.8·9.9 컨테이너에서 폐쇄망 설치와 PPTX 생성
 | --- | --- | --- | --- |
 | `19090` | `18443` | `18080` | `18081` |
 
-Windows와 Linux 모두 포트 질문에서 Enter를 누르면 기본값을 사용합니다. 현장 포트가 다르면 직접 입력하세요. 기존 `site.json`에 포트나 전체 URL이 지정되어 있으면 그 값을 사용합니다.
+Windows와 Linux 모두 실행할 때마다 현장 설정과 로그인 정보를 입력합니다. 포트 질문에서 Enter를 누르면 기본값을 사용하며, 현장 포트가 다르면 직접 입력합니다. 입력값은 이번 실행에만 사용합니다.
 
 ## 보고서 예시
 
-v1.4.2의 최신 서식은 슬라이드 하단의 그림 캡션과 작업 결과 영역을 제거했습니다. 화면별 확인 항목, 대상 주소, 기록 시각은 오른쪽 **작업 상세 정보**에 표시됩니다. 캡처 원본은 `screenshots`, 대상별 결과는 `results.json`에서 확인할 수 있습니다.
+화면별 확인 항목, 대상 주소, 기록 시각은 오른쪽 **작업 상세 정보**에 표시됩니다. 캡처 원본은 `screenshots`, 대상별 결과는 `results.json`에서 확인할 수 있습니다.
 
-![Mold 캡처 화면과 오른쪽 작업 상세 정보가 있는 v1.4.2 보고서 예시](docs/images/report-example.png)
+![Mold 캡처 화면과 오른쪽 작업 상세 정보가 있는 보고서 예시](docs/images/report-example.png)
 
 *테스트용 화면으로 생성한 보고서입니다.*
 
@@ -75,4 +75,4 @@ HA(고가용성) 테스트와 네트워크 이중화 테스트 등은 작업자�
 | 설정 파일 수정, 터미널 수집, 결과 해석 | [운영·개발 참고서](docs/reference.md) |
 | 소스에서 Windows EXE나 Linux RPM 빌드 | [Windows EXE 빌드](docs/reference.md#소스에서-windows-exe-빌드) · [Linux RPM 빌드](docs/rocky9.md#설치-파일을-다시-만드는-방법) |
 
-실제 현장 정보가 든 `site.json`과 결과 폴더는 장비 담당자와 정한 위치에 보관하세요. 공개 이슈에는 오류 문구와 사용한 Windows 버전만으로 설명을 시작하면 됩니다.
+기본 실행은 입력한 설정이나 비밀번호를 파일에 저장하지 않습니다. 이전 버전에서 생성한 `site.json`과 `site.backup-*.json`에는 비밀번호가 들어 있을 수 있으므로 작업 폴더를 확인해 정리하세요.

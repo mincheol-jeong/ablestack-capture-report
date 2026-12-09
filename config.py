@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import re
+import sys
 from urllib.parse import urljoin, urlsplit
 
 from capture_pages import WALL_DASHBOARDS, expand_pages
@@ -106,7 +107,7 @@ def verification_evidence(path, items):
 
 
 def load(path):
-    data = json.loads(Path(path).read_text(encoding="utf-8-sig"))
+    data = json.load(sys.stdin) if path == "-" else json.loads(Path(path).read_text(encoding="utf-8-sig"))
     require(isinstance(data, dict), "최상위 JSON 객체를 확인합니다.")
     mode = str(data.get("deployment_type", "")).lower()
     require(mode in {"hci", "vm", "standalone"}, "deployment_type은 hci, vm, standalone 중 하나입니다.")
