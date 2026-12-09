@@ -134,6 +134,7 @@ def run_test():
         ccvm = next(row for row in saved["targets"] if row.get("screen") == "CCVM 터미널")
         assert ccvm["name"].startswith("ablecube2")
         assert len(list((folder / "output").glob("*/report.pptx"))) == 2
+        assert len(list((folder / "output").glob("*/report.docx"))) == 2
         print(f"Rocky Linux wizard verified for UID {os.geteuid()}: "
               "input without a configuration file, password masking, and PPTX generation")
 

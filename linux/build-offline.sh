@@ -29,8 +29,8 @@ trap 'rm -rf -- "$work"' EXIT
 bundle=$work/bundle
 rpmbuild_dir=$work/rpmbuild
 install -d "$bundle"/{app,keys,rpms} "$rpmbuild_dir/SOURCES" "$output_dir"
-cp -- browser.py capture_pages.py capture_report.py config.py console_text.py report.py \
-    layout.pptx hci.example.json vm.example.json standalone.example.json "$bundle/app/"
+cp -- browser.py capture_pages.py capture_report.py config.py console_text.py report.py word_report.py \
+    layout.docx layout.pptx hci.example.json vm.example.json standalone.example.json "$bundle/app/"
 install -m 0755 linux/CaptureReport.sh "$bundle/CaptureReport.sh"
 printf '%s\n' "$target" > "$bundle/rocky-target"
 

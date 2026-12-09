@@ -1,6 +1,6 @@
 # 운영·개발 참고서
 
-[프로젝트 홈](../README.md) · [Windows 처음 사용하기](quickstart.md) · [Linux 설치 가이드](rocky9.md) · [v1.4.3 릴리스 노트](https://github.com/mincheol-jeong/ablestack-capture-report/releases/tag/v1.4.3)
+[프로젝트 홈](../README.md) · [Windows 처음 사용하기](quickstart.md) · [Linux 설치 가이드](rocky9.md) · [v1.4.4 릴리스 노트](https://github.com/mincheol-jeong/ablestack-capture-report/releases/tag/v1.4.4)
 
 ## Windows EXE 설정과 명령줄
 
@@ -12,7 +12,7 @@
 
 새 현장 설정에서 신뢰되지 않는 HTTPS 인증서 허용의 기본값은 `y`입니다. 인증서 검증을 적용하려면 `n`을 입력합니다.
 
-작업명과 작업자는 보고서 표지에 표시합니다. 입력이 끝나면 바로 캡처를 시작합니다. 입력한 설정과 비밀번호는 표준 입력 파이프로 캡처 프로그램에 전달해 이번 실행에만 사용합니다. PPTX, 원본 PNG, 대상별 결과는 EXE 옆 `output/<실행번호>/`에 저장됩니다.
+작업명과 작업자는 보고서 첫 페이지에 표시합니다. 입력이 끝나면 바로 캡처를 시작합니다. 입력한 설정과 비밀번호는 표준 입력 파이프로 캡처 프로그램에 전달해 이번 실행에만 사용합니다. DOCX, PPTX, 원본 PNG, 대상별 결과는 EXE 옆 `output/<실행번호>/`에 저장됩니다.
 
 `CaptureReport.exe`에는 Python, Playwright, greenlet, 캡처용 Chromium과 브라우저 지원 파일이 들어 있습니다. 패키지는 실행 파일 끝의 ZIP에 저장되며, 폐쇄망 모드에서 사용자 캐시에 설치할 때 읽습니다. 인터넷 연결 모드는 필요한 패키지를 처음 사용할 때 공식 배포처에서 내려받습니다. 두 모드 모두 패키지의 SHA-256을 확인하고 설치한 파일을 재사용합니다. Windows 10 모드의 자동 브라우저 선택은 Edge, Chrome 순이며 Windows 11 모드는 Chrome, Edge 순입니다. 둘 다 없으면 캡처용 Chromium을 사용합니다. 관리자 권한이나 ChromeDriver는 필요하지 않습니다.
 
@@ -52,7 +52,7 @@ Rocky Linux 9.8·9.9 기반 x86_64의 폐쇄망 설치에는 [배포용 RPM](roc
 
 ABLESTACK OS에서는 `aspkg -Uvh`로 RPM을 설치합니다. 실행 스크립트는 설치된 패키지를 `aspkg`로 확인하고 누락된 패키지를 `aspm`으로 설치합니다. 명령이 필요하지만 찾을 수 없으면 해당 명령의 이름을 표시하고 중단합니다.
 
-Rocky Linux 9.8 기반은 `1.4.3-1.el9_8` RPM을 사용합니다. 누락된 의존성을 채우기 위해 기존 glibc, Python 등 설치된 패키지의 버전 변경이나 제거가 필요하면 설치를 중단합니다. Rocky Linux 9.9 기반은 `1.4.3-1.el9_9` RPM을 사용합니다.
+Rocky Linux 9.8 기반은 `1.4.4-1.el9_8` RPM을 사용합니다. 누락된 의존성을 채우기 위해 기존 glibc, Python 등 설치된 패키지의 버전 변경이나 제거가 필요하면 설치를 중단합니다. Rocky Linux 9.9 기반은 `1.4.4-1.el9_9` RPM을 사용합니다.
 
 관리 PC에서 대상 주소에 접속할 수 있어야 합니다. Python 3.9 이상, curl, Chromium 또는 Google Chrome, 호환되는 ChromeDriver가 필요합니다. 별도의 pip 패키지나 Microsoft Office는 필요하지 않습니다.
 
@@ -181,7 +181,7 @@ ablestack-capture-report capture-settings.json --out ./output
 # 실제 로그인 없이 구성과 캡처 대상을 확인합니다.
 python3 capture_report.py capture-settings.json --check
 
-# 로그인하고 화면별 PNG와 PPTX 보고서를 만듭니다.
+# 로그인하고 원본 PNG, Word와 PowerPoint 보고서를 만듭니다.
 python3 capture_report.py capture-settings.json --out ./output
 ```
 
@@ -191,6 +191,7 @@ python3 capture_report.py capture-settings.json --out ./output
 |---|---|
 | `output/<실행번호>/screenshots/*.png` | 캡처에 성공한 원본 화면입니다. 파일명 예시는 `Cube#1-개요.png`, `Glue-물리디스크.png`, `Mold-요약.png`입니다. |
 | `output/<실행번호>/report.pptx` | 표지에는 작업명·작업자·작성일이 들어갑니다. 상세 슬라이드는 캡처 화면과 오른쪽 작업 상세 정보를 표시하며, 실패한 화면에는 실패 사유가 표시됩니다. |
+| `output/<실행번호>/report.docx` | 작업명·작업자·작성 시각, 화면별 확인 목적과 항목, 원본 캡처, 대상 주소, 기록 시각, 실패 사유와 현장 증빙이 들어 있습니다. |
 | `output/<실행번호>/results.json` | 대상별 성공 여부, 시각, PNG 상대 경로 또는 실패 사유를 기록합니다. |
 | `output/<실행번호>/evidence/*.png` | `verification_evidence`에 등록한 현장 증빙 PNG의 사본입니다. |
 
@@ -200,7 +201,7 @@ python3 capture_report.py capture-settings.json --out ./output
 
 ## 현장 시험 사진 추가
 
-HA(고가용성), 네트워크 이중화, 전원 이중화 같은 기능 테스트는 작업자가 현장에서 직접 수행합니다. 시험이 끝나면 `report.pptx`를 PowerPoint로 열고 결과를 보고서에 직접 작성하세요.
+HA(고가용성), 네트워크 이중화, 전원 이중화 같은 기능 테스트는 작업자가 현장에서 직접 수행합니다. 시험이 끝나면 사용할 Word 또는 PowerPoint 보고서에 결과를 직접 작성하세요.
 
 시험 중 찍은 사진을 보고서 생성 시 함께 넣으려면 `verification_evidence`에 PNG를 등록합니다. 등록 순서대로 사진 한 장당 슬라이드 한 장이 추가됩니다.
 

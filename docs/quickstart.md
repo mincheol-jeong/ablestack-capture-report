@@ -1,8 +1,8 @@
 # Windows에서 처음 보고서 만들기
 
-[프로젝트 홈](../README.md) · [v1.4.3 릴리스 노트](https://github.com/mincheol-jeong/ablestack-capture-report/releases/tag/v1.4.3) · [운영·개발 참고서](reference.md)
+[프로젝트 홈](../README.md) · [v1.4.4 릴리스 노트](https://github.com/mincheol-jeong/ablestack-capture-report/releases/tag/v1.4.4) · [운영·개발 참고서](reference.md)
 
-`CaptureReport.exe`를 실행하고 화면의 질문에 답하면 **`report.pptx`** 파일이 만들어집니다. PPTX는 PowerPoint로 열 수 있는 보고서입니다.
+`CaptureReport.exe`를 실행하고 화면의 질문에 답하면 **Word 보고서 `report.docx`**와 **PowerPoint 보고서 `report.pptx`**가 만들어집니다. 보고서를 생성하는 PC에 Word나 PowerPoint를 설치할 필요는 없습니다.
 
 ## 1. 시작 전에 준비하기
 
@@ -23,7 +23,7 @@ IP는 장비의 주소이고, 포트는 같은 주소에서 어느 서비스에 
 
 ## 2. EXE 다운로드하기
 
-1. [v1.4.3 CaptureReport.exe](https://github.com/mincheol-jeong/ablestack-capture-report/releases/download/v1.4.3/CaptureReport.exe)를 받습니다.
+1. [v1.4.4 CaptureReport.exe](https://github.com/mincheol-jeong/ablestack-capture-report/releases/download/v1.4.4/CaptureReport.exe)를 받습니다.
 2. 바탕 화면이나 문서 폴더에 `ABLESTACK-Report` 폴더를 만들고 EXE를 넣습니다. 이미 사용 중이라면 작업 폴더의 EXE를 새 파일로 교체합니다.
 3. **폐쇄망**에서는 인터넷이 되는 PC에서 먼저 받은 뒤, 현장에서 허용하는 방법으로 관리 PC에 옮깁니다. EXE에는 실행에 필요한 패키지가 들어 있습니다.
 
@@ -61,7 +61,7 @@ IP 질문에는 `192.0.2.11`처럼 IP만 넣고, 포트 질문에 포트 번호�
 
 입력을 마치면 바로 캡처를 시작합니다. 입력한 설정과 비밀번호는 이번 실행에서만 사용합니다. 처음 실행할 때는 필요한 구성 요소를 준비하는 데 시간이 걸릴 수 있습니다. 캡처가 끝나면 콘솔 마지막에 보고서 경로가 표시됩니다.
 
-EXE를 넣은 폴더에서 **`output` → 이번 실행 폴더 → `report.pptx`** 순서로 들어갑니다.
+EXE를 넣은 폴더에서 **`output` → 이번 실행 폴더** 순서로 들어갑니다. 문서로 읽고 편집하려면 `report.docx`를 열고, 슬라이드로 보려면 `report.pptx`를 엽니다.
 
 ```text
 ABLESTACK-Report/
@@ -69,6 +69,7 @@ ABLESTACK-Report/
 └── output/
     └── 이번 실행 폴더/
         ├── report.pptx
+        ├── report.docx
         ├── results.json
         └── screenshots/
 ```
@@ -76,6 +77,7 @@ ABLESTACK-Report/
 | 파일이나 폴더 | 열어 보면 |
 | --- | --- |
 | `report.pptx` | 표지와 화면별 슬라이드가 있습니다. 확인 항목, 대상 주소, 기록 시각은 오른쪽 작업 상세 정보에 표시되며, 실패한 화면에는 이유가 표시됩니다. |
+| `report.docx` | 화면별 확인 목적과 항목을 문장으로 설명합니다. 같은 원본 캡처, 대상 주소, 기록 시각과 캡처 실패 사유가 들어 있습니다. |
 | `screenshots` | 성공한 캡처의 원본 PNG가 있습니다. `Cube#1-개요.png`처럼 이름으로 화면을 찾습니다. |
 | `results.json` | 각 화면의 캡처 결과와 기록 시간이 들어 있습니다. 메모장으로 열 수 있습니다. |
 
@@ -83,7 +85,7 @@ ABLESTACK-Report/
 
 ### 기능 테스트 결과 직접 작성하기
 
-HA(고가용성) 테스트나 네트워크 이중화 테스트 같은 기능 테스트는 작업자가 현장에서 직접 수행합니다. 테스트를 마치면 `report.pptx`를 PowerPoint로 열고 시험 결과를 보고서에 직접 작성하세요.
+HA(고가용성) 테스트나 네트워크 이중화 테스트 같은 기능 테스트는 작업자가 현장에서 직접 수행합니다. 테스트를 마치면 사용할 Word 또는 PowerPoint 보고서에 시험 결과를 직접 작성하세요.
 
 ## 5. 다음에 실행하기
 

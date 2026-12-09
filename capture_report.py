@@ -18,6 +18,7 @@ from capture_pages import physical_network_pages, physical_traffic_pages
 from config import KINDS, account_password, load, string
 from console_text import console_name, console_reason, console_text
 from report import png_dimensions, write_report
+from word_report import write_word_report
 
 KST = timezone(timedelta(hours=9))
 SCREENSHOT_PREFIX = {"glue": "Glue", "mold": "Mold", "wall": "Wall"}
@@ -203,6 +204,8 @@ def main(argv=None, browser_factory=local_driver):
         result["verification_evidence"] = evidence_rows
     (folder / "results.json").write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     result_file = write_report(folder, project, operator, rows, stamp, evidence_rows)
+    word_file = write_word_report(folder, project, operator, mode, rows, stamp, evidence_rows)
+    print(word_file.resolve())
     print(result_file.resolve())
     return int(any(r["status"] != "success" for r in rows))
 

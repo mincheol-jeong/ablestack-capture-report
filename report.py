@@ -133,19 +133,25 @@ def fill_text(slide, fields):
                     style.set("sz", str(size // 50 * 50))
 
 
+def screen_notes(kind, screen):
+    topic, summary, detail = SERVICE_NOTES.get(kind, ("구성 화면", "구성과 운영 상태를 확인합니다.", "구성 및 상태 정보"))
+    terminal = TERMINAL_TOPICS.get(screen) if kind == "cockpit" else None
+    if terminal:
+        return (f"{terminal} / 패키지 확인", f"{terminal} 터미널에서 시스템 환경과 패키지 설치 내역을 확인합니다.",
+                TERMINAL_DETAIL)
+    summary, detail = SCREEN_NOTES.get(kind, {}).get(screen, (summary, detail))
+    return topic, summary, detail
+
+
 def write_report(folder, project, operator, rows, stamp, evidence=()):
     cover = {"TITLE": f"{project} 구축 완료 보고서", "OPERATOR": operator or "미기재", "DATE": stamp.split(" ", 1)[0]}
     slides = [(1, cover, None)]
     for index, r in enumerate(rows, 1):
         captured = r["status"] == "success"
         kind, screen = r.get("kind"), r.get("screen")
-        topic, summary, detail = SERVICE_NOTES.get(kind, ("구성 화면", "구성과 운영 상태를 확인합니다.", "구성 및 상태 정보"))
-        summary, detail = SCREEN_NOTES.get(kind, {}).get(screen, (summary, detail))
-        terminal = TERMINAL_TOPICS.get(screen) if kind == "cockpit" else None
+        topic, summary, detail = screen_notes(kind, screen)
         heading = f"{screen} 화면" if screen else "대상 화면"
-        if terminal:
-            topic, detail = f"{terminal} / 패키지 확인", TERMINAL_DETAIL
-            summary = f"{terminal} 터미널에서 시스템 환경과 패키지 설치 내역을 확인합니다."
+        if kind == "cockpit" and screen in TERMINAL_TOPICS:
             heading = "터미널 접속 및 패키지 확인"
         fields = {"KIND": f"ABLESTACK / {topic}", "NAME": r["name"].replace(" · ", " "), "SUBTITLE": summary.rstrip("."),
                   "EVIDENCE_HEADING": heading, "DETAIL_LABEL": "확인 항목",

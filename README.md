@@ -1,20 +1,20 @@
 # ABLESTACK 구축 완료 보고서
 
-ABLESTACK 관리 화면에 접속해 필요한 화면을 찍고 **PowerPoint 보고서**를 만드는 도구입니다. 작업명과 작업자를 입력하면 캡처한 화면과 확인 항목이 보고서에 들어갑니다.
+ABLESTACK 관리 화면을 캡처해 **Word와 PowerPoint 구축 완료 보고서**를 만드는 도구입니다. 한 번 실행하면 두 보고서에 같은 원본 화면과 확인 항목이 들어갑니다. Word에는 화면별 확인 목적과 기록 내용을 문장으로 자세히 설명합니다.
 
 ## 최신 배포 파일
 
-**v1.4.3**의 Windows EXE와 Linux RPM입니다. Linux는 ABLESTACK OS의 기반 버전이나 일반 Rocky Linux의 버전에 맞는 파일을 선택하세요. **[v1.4.3 릴리스 노트](https://github.com/mincheol-jeong/ablestack-capture-report/releases/tag/v1.4.3)** · [전체 버전별 변경 사항](https://github.com/mincheol-jeong/ablestack-capture-report/releases)
+**v1.4.4**의 Windows EXE와 Linux RPM입니다. Linux는 ABLESTACK OS의 기반 버전이나 일반 Rocky Linux의 버전에 맞는 파일을 선택하세요. **[v1.4.4 릴리스 노트](https://github.com/mincheol-jeong/ablestack-capture-report/releases/tag/v1.4.4)** · [전체 버전별 변경 사항](https://github.com/mincheol-jeong/ablestack-capture-report/releases)
 
 | 실행 환경 | 다운로드 | 설치·실행 가이드 |
 | --- | --- | --- |
-| Windows 10 이상, Windows Server 2019 이상 (x64) | [CaptureReport.exe](https://github.com/mincheol-jeong/ablestack-capture-report/releases/download/v1.4.3/CaptureReport.exe) | [Windows 처음 사용하기](docs/quickstart.md) |
-| Rocky Linux 9.8 기반 (x86_64) | [`1.4.3-1.el9_8` RPM](https://github.com/mincheol-jeong/ablestack-capture-report/releases/download/v1.4.3/ablestack-capture-report-1.4.3-1.el9_8.x86_64.rpm) | [Linux 설치 가이드](docs/rocky9.md) |
-| Rocky Linux 9.9 기반 (x86_64) | [`1.4.3-1.el9_9` RPM](https://github.com/mincheol-jeong/ablestack-capture-report/releases/download/v1.4.3/ablestack-capture-report-1.4.3-1.el9_9.x86_64.rpm) | [Linux 설치 가이드](docs/rocky9.md) |
+| Windows 10 이상, Windows Server 2019 이상 (x64) | [CaptureReport.exe](https://github.com/mincheol-jeong/ablestack-capture-report/releases/download/v1.4.4/CaptureReport.exe) | [Windows 처음 사용하기](docs/quickstart.md) |
+| Rocky Linux 9.8 기반 (x86_64) | [`1.4.4-1.el9_8` RPM](https://github.com/mincheol-jeong/ablestack-capture-report/releases/download/v1.4.4/ablestack-capture-report-1.4.4-1.el9_8.x86_64.rpm) | [Linux 설치 가이드](docs/rocky9.md) |
+| Rocky Linux 9.9 기반 (x86_64) | [`1.4.4-1.el9_9` RPM](https://github.com/mincheol-jeong/ablestack-capture-report/releases/download/v1.4.4/ablestack-capture-report-1.4.4-1.el9_9.x86_64.rpm) | [Linux 설치 가이드](docs/rocky9.md) |
 
 Windows 10·11 및 Windows Server 2022에서 실행을 확인했습니다. Windows Server 2019 등 그 밖의 지원 대상 버전은 해당 환경에서 실행 테스트가 필요합니다.
 
-Linux는 Rocky Linux 9.8·9.9 컨테이너에서 폐쇄망 설치와 PPTX 생성을 확인했습니다. 9.8용 RPM은 설치된 `glibc`와 Python 등 기존 시스템 패키지의 버전을 보존합니다.
+이 도구는 Microsoft Office 없이 폐쇄망에서 보고서를 생성합니다. Linux는 Rocky Linux 9.8·9.9 컨테이너에서 폐쇄망 설치와 두 형식의 보고서 생성을 확인했습니다. 9.8용 RPM은 설치된 `glibc`와 Python 등 기존 시스템 패키지의 버전을 보존합니다.
 
 ## 빠르게 시작하기
 
@@ -22,7 +22,7 @@ Linux는 Rocky Linux 9.8·9.9 컨테이너에서 폐쇄망 설치와 PPTX 생성
 
 1. 위 표에서 `CaptureReport.exe`를 받고 작업 폴더에 넣습니다. 폐쇄망이라면 인터넷이 되는 PC에서 받아 허용된 방법으로 옮깁니다.
 2. ABLESTACK 관리 화면에 접속할 수 있는 Windows PC에서 EXE를 더블클릭합니다. 현장 구성, 작업명, 장비 IP와 로그인 정보를 입력합니다.
-3. EXE 옆 `output/<실행번호>/report.pptx`를 엽니다.
+3. EXE 옆 `output/<실행번호>/`에서 `report.docx` 또는 `report.pptx`를 엽니다.
 
 인터넷 연결 환경과 폐쇄망에서 같은 EXE를 사용합니다. 폐쇄망에서는 EXE에 들어 있는 패키지를 사용하며, 자동 브라우저 선택은 설치된 Chrome·Edge 또는 내장 Chromium을 사용합니다. 콘솔은 Windows 사용자 표시 언어에 따라 한국어 또는 영어로 표시됩니다.
 
@@ -31,7 +31,7 @@ Linux는 Rocky Linux 9.8·9.9 컨테이너에서 폐쇄망 설치와 PPTX 생성
 1. `cat /etc/rocky-release`로 기반 버전을 확인하고 위 표에서 해당 RPM을 받습니다.
 2. ABLESTACK OS에서는 `aspkg -Uvh`, 일반 Rocky Linux에서는 `rpm -Uvh`로 받은 RPM을 설치하거나 업그레이드합니다. [설치 명령 예시](docs/rocky9.md#2-rpm-설치하기)
 3. 보고서를 저장할 폴더에서 `bash /usr/share/ablestack/CaptureReport.sh`를 실행합니다. `root`와 일반 사용자 모두 같은 명령을 사용합니다. ABLESTACK OS에서는 `aspkg`로 설치 여부를 확인하고, 빠진 패키지는 `aspm`으로 내장 저장소에서 설치합니다.
-4. 설정 입력이 끝나면 작업 폴더의 `output/<실행번호>/report.pptx`를 엽니다.
+4. 설정 입력이 끝나면 작업 폴더의 `output/<실행번호>/`에서 `report.docx` 또는 `report.pptx`를 엽니다.
 
 ### 기본 접속 포트
 
@@ -43,7 +43,7 @@ Windows와 Linux 모두 실행할 때마다 현장 설정과 로그인 정보를
 
 ## 보고서 예시
 
-화면별 확인 항목, 대상 주소, 기록 시각은 오른쪽 **작업 상세 정보**에 표시됩니다. 캡처 원본은 `screenshots`, 대상별 결과는 `results.json`에서 확인할 수 있습니다.
+Word는 화면 제목과 확인 목적, 대상 주소, 기록 시각을 캡처와 함께 본문에 표시합니다. PowerPoint에서는 화면별 확인 항목, 대상 주소, 기록 시각을 오른쪽 **작업 상세 정보**에 표시합니다. 캡처 원본은 `screenshots`, 대상별 결과는 `results.json`에서 확인할 수 있습니다.
 
 ![Mold 캡처 화면과 오른쪽 작업 상세 정보가 있는 보고서 예시](docs/images/report-example.png)
 
@@ -70,8 +70,8 @@ HA(고가용성) 테스트와 네트워크 이중화 테스트 등은 작업자�
 
 | 하고 싶은 일 | 읽을 문서 |
 | --- | --- |
-| 처음 다운로드하고 PPTX 만들기 | [Windows 처음 사용하기](docs/quickstart.md) |
-| 폐쇄망 Rocky Linux 9.8·9.9에서 설치하고 PPTX 만들기 | [Linux 설치 가이드](docs/rocky9.md) |
+| 처음 다운로드하고 Word와 PowerPoint 보고서 만들기 | [Windows 처음 사용하기](docs/quickstart.md) |
+| 폐쇄망 Rocky Linux 9.8·9.9에서 설치하고 보고서 만들기 | [Linux 설치 가이드](docs/rocky9.md) |
 | 설정 파일 수정, 터미널 수집, 결과 해석 | [운영·개발 참고서](docs/reference.md) |
 | 소스에서 Windows EXE나 Linux RPM 빌드 | [Windows EXE 빌드](docs/reference.md#소스에서-windows-exe-빌드) · [Linux RPM 빌드](docs/rocky9.md#설치-파일을-다시-만드는-방법) |
 

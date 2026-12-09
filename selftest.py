@@ -223,6 +223,32 @@ def verify_run(folder, expected, secret_values, with_evidence):
                 size = slide.find(".//p:pic/p:spPr/a:xfrm/a:ext", ns)
                 check(abs(int(size.attrib["cx"]) / int(size.attrib["cy"]) - width / height) < 0.0001,
                       "PPTX 이미지 비율 불일치")
+    verify_word_report(folder, data, secret_values)
+
+
+def verify_word_report(folder, data, secret_values):
+    word = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+    with ZipFile(folder / "report.docx") as report:
+        check(report.testzip() is None, "Word 보고서 압축 검사 실패")
+        body = ET.fromstring(report.read("word/document.xml"))
+        copy = "\n".join(element.text or "" for element in body.iter(word + "t"))
+        for value in (TEST_HEADER, data["project"], data.get("operator", "미기재"),
+                      data["deployment_type"], data["generated"]):
+            check(value in copy, "Word 보고서 기본 정보 누락")
+        check(all(secret not in copy for secret in secret_values), "Word 보고서에 인증 정보가 포함됨")
+        expected_media = set()
+        for index, row in enumerate(data["targets"] + data.get("verification_evidence", []), 1):
+            heading = row["name"].replace(" · ", " ") if "endpoint" in row else row["name"]
+            check(heading in copy, "Word 보고서 화면 제목 누락")
+            for key in ("endpoint", "time", "reason", "category", "note"):
+                if row.get(key):
+                    check(row[key] in copy, f"Word 보고서의 {key} 누락")
+            if "png" in row:
+                part = f"word/media/capture{index}.png"
+                expected_media.add(part)
+                check(report.read(part) == (folder / row["png"]).read_bytes(), "Word 보고서의 원본 PNG 불일치")
+        check({part for part in report.namelist() if part.startswith("word/media/")} == expected_media,
+              "Word 보고서의 PNG 목록 불일치")
 
 
 def scenario_config(case, base, secret, token, unreachable):
