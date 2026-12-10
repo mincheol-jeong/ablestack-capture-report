@@ -1,6 +1,6 @@
 # 운영·개발 참고서
 
-[프로젝트 홈](../README.md) · [Windows 처음 사용하기](quickstart.md) · [Linux 설치 가이드](rocky9.md) · [v1.4.6 릴리스 노트](https://github.com/mincheol-jeong/ablestack-capture-report/releases/tag/v1.4.6)
+[프로젝트 홈](../README.md) · [Windows 처음 사용하기](quickstart.md) · [Linux 설치 가이드](rocky9.md) · [v1.4.5 릴리스 노트](https://github.com/mincheol-jeong/ablestack-capture-report/releases/tag/v1.4.5)
 
 ## Windows EXE 설정과 명령줄
 
@@ -52,7 +52,7 @@ Rocky Linux 9.8·9.9 기반 x86_64의 폐쇄망 설치에는 [배포용 RPM](roc
 
 ABLESTACK OS에서는 `aspkg -Uvh`로 RPM을 설치합니다. 실행 스크립트는 설치된 패키지를 `aspkg`로 확인하고 누락된 패키지를 `aspm`으로 설치합니다. 명령이 필요하지만 찾을 수 없으면 해당 명령의 이름을 표시하고 중단합니다.
 
-Rocky Linux 9.8 기반은 `1.4.6-1.el9_8` RPM을 사용합니다. 누락된 의존성을 채우기 위해 기존 glibc, Python 등 설치된 패키지의 버전 변경이나 제거가 필요하면 설치를 중단합니다. Rocky Linux 9.9 기반은 `1.4.6-1.el9_9` RPM을 사용합니다.
+Rocky Linux 9.8 기반은 `1.4.5-1.el9_8` RPM을 사용합니다. 누락된 의존성을 채우기 위해 기존 glibc, Python 등 설치된 패키지의 버전 변경이나 제거가 필요하면 설치를 중단합니다. Rocky Linux 9.9 기반은 `1.4.5-1.el9_9` RPM을 사용합니다.
 
 관리 PC에서 대상 주소에 접속할 수 있어야 합니다. Python 3.9 이상, curl, Chromium 또는 Google Chrome, 호환되는 ChromeDriver가 필요합니다. 별도의 pip 패키지나 Microsoft Office는 필요하지 않습니다.
 
