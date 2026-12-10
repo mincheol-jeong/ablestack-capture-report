@@ -21,6 +21,7 @@ import zlib
 NAMES = {"cube1": "Cube 01", "cube2": "Cube 02", "cube3": "Cube 03",
          "glue": "Glue", "mold": "Mold", "wall": "Wall"}
 TEST_HEADER = "ABLESTACK 구성 정보 및 기능 테스트"
+INVENTORY_COLUMNS = ["구성 요소", "장비명", "IP", "포트", "캡처 항목"]
 MARKERS = {
     "cockpit": '<p id="system_information_os_text">운영체제 상태 표시 완료</p>',
     "glue": '<div id="test-glue">스토리지 상태 표시 완료</div>',
@@ -188,7 +189,7 @@ def verify_run(folder, expected, secret_values, with_evidence):
         check(deck.testzip() is None, "PPTX 압축 검사 실패")
         slides = [name for name in deck.namelist() if re.fullmatch(r"ppt/slides/slide[0-9]+.xml", name)]
         media = [name for name in deck.namelist() if re.fullmatch(r"ppt/media/capture[0-9]+.png", name)]
-        check(len(slides) == len(rows) + 1 + with_evidence, "PPTX 장수 불일치")
+        check(len(slides) == len(rows) + 2 + with_evidence, "PPTX 장수 불일치")
         check(len(media) == good + with_evidence, "PPTX 내 이미지 수 불일치")
         for name in deck.namelist():
             if name.endswith((".xml", ".rels")):
@@ -207,9 +208,20 @@ def verify_run(folder, expected, secret_values, with_evidence):
                                                     data["deployment_type"], "작성 시각", data["generated"])),
                       "보고서 표지 정보 누락")
                 check(slide.find(".//a:tbl", ns) is not None, "PPTX 표지에 편집 가능한 작성 정보 표 누락")
-            elif index <= len(rows) + 1:
+            elif index == 2:
+                check("구축 구성 및 캡처 항목" in copy.splitlines(), "PPTX 두 번째 장에 구성 요약 제목 누락")
+                table = slide.find(".//a:tbl", ns)
+                check(table is not None, "PPTX 구성 요약에 편집 가능한 표 누락")
+                pptx_inventory = [["".join(node.text or "" for node in cell.findall(".//a:t", ns))
+                                   for cell in line.findall("a:tc", ns)] for line in table.findall("a:tr", ns)]
+                merged = [line.find("a:tc", ns) for values, line in
+                          zip(pptx_inventory[1:], table.findall("a:tr", ns)[1:]) if values[0] in {"Cube", ""}]
+                if len(merged) > 1:
+                    check(merged[0].get("rowSpan") == str(len(merged))
+                          and all(cell.get("vMerge") == "1" for cell in merged[1:]), "PPTX Cube 셀 병합 오류")
+            elif index <= len(rows) + 2:
                 check(TEST_HEADER in copy.splitlines(), "보고서 공통 머리글 누락")
-                row = rows[index - 2]
+                row = rows[index - 3]
                 check(all(text in copy for text in (row["name"].replace(" · ", " "), row["endpoint"], row["time"], "확인 항목")),
                       "상세 제목, 메타데이터 또는 확인 항목 누락")
                 if row["status"] == "failed":
@@ -218,14 +230,14 @@ def verify_run(folder, expected, secret_values, with_evidence):
             else:
                 row = data["verification_evidence"][0]
                 check(all(text in copy for text in (row["category"], "현장 기록", row["note"])), "추가 증빙 문구 누락")
-            if index > 1:
+            if index > 2:
                 original = (folder / row["png"]).read_bytes()
                 check(deck.read(f"ppt/media/capture{index}.png") == original, "PPTX에 원본 PNG 누락")
                 width, height = struct.unpack(">II", original[16:24])
                 size = slide.find(".//p:pic/p:spPr/a:xfrm/a:ext", ns)
                 check(abs(int(size.attrib["cx"]) / int(size.attrib["cy"]) - width / height) < 0.0001,
                       "PPTX 이미지 비율 불일치")
-    verify_word_report(folder, data, secret_values)
+    check(pptx_inventory == verify_word_report(folder, data, secret_values), "Word와 PPTX 구성 요약 표 불일치")
 
 
 def verify_word_report(folder, data, secret_values):
@@ -251,22 +263,26 @@ def verify_word_report(folder, data, secret_values):
         first_header = main.find(f"{word}sectPr/{word}headerReference[@{word}type='first']")
         check(first_header is not None, "Word 보고서 첫 페이지 배경 누락")
         table_rows = summary.findall(word + "tr")
-        check([text(cell) for cell in table_rows[0].findall(word + "tc")] ==
-              ["구성 요소", "장비명", "IP", "캡처 항목"], "Word 구성 요약의 열 불일치")
-        labels = [text(row.find(word + "tc")) for row in table_rows[1:]]
+        cells = [[text(cell) for cell in row.findall(word + "tc")] for row in table_rows]
+        check(cells[0] == INVENTORY_COLUMNS, "Word 구성 요약의 열 불일치")
+        labels = [row[0] for row in cells[1:]]
         check(labels.count("Cube") == int(any(row["kind"] == "cockpit" for row in data["targets"])),
               "Word 구성 요약의 Cube 셀 병합 또는 표시 오류")
         inventory = text(summary)
         check(all(secret not in copy and secret not in inventory for secret in secret_values),
               "Word 보고서에 인증 정보가 포함됨")
-        check(("Glue" in inventory) == (data["deployment_type"] == "HCI"), "Word 보고서의 Glue 표시 조건 불일치")
+        check(("Glue" in labels) == (data["deployment_type"] == "HCI"), "Word 보고서의 Glue 표시 조건 불일치")
+        check("SCVM" not in labels, "SCVM이 구성 요소 행에 표시됨")
+        addresses = {(host, port) for _, _, host, port, _ in cells[1:]}
         expected_media = set()
         captions = []
         for index, row in enumerate(data["targets"] + data.get("verification_evidence", []), 1):
             heading = row["name"].replace(" · ", " ") if "endpoint" in row else row["name"]
             check(heading in copy, "Word 보고서 화면 제목 누락")
             if "endpoint" in row:
-                check(urlsplit(row["endpoint"]).hostname in inventory, "Word 구성 요약에 대상 IP 누락")
+                endpoint = urlsplit(row["endpoint"])
+                port = endpoint.port or (443 if endpoint.scheme == "https" else 80)
+                check((endpoint.hostname, str(port)) in addresses, "Word 구성 요약에 대상 IP 또는 포트 누락")
             for key in ("reason", "category", "note"):
                 if row.get(key):
                     check(row[key] in copy, f"Word 보고서의 {key} 누락")
@@ -278,6 +294,7 @@ def verify_word_report(folder, data, secret_values):
         check([line for line in paragraphs if line.startswith("<그림 ")] == captions, "Word 그림 캡션 또는 번호 불일치")
         check({part for part in report.namelist() if part.startswith("word/media/capture")} == expected_media,
               "Word 보고서의 PNG 목록 불일치")
+        return cells
 
 
 def scenario_config(case, base, secret, token, unreachable):

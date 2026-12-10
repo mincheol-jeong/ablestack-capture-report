@@ -1,5 +1,9 @@
 """보고서 서식에 화면별 작업 정보와 원본 증빙 PNG를 삽입합니다."""
 import struct
+from copy import deepcopy
+from itertools import groupby
+from math import ceil
+from operator import itemgetter
 from pathlib import Path
 from unicodedata import east_asian_width
 from xml.etree import ElementTree as ET
@@ -10,6 +14,8 @@ A = "http://schemas.openxmlformats.org/drawingml/2006/main"
 R = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
 REL = "http://schemas.openxmlformats.org/package/2006/relationships"
 CT = "http://schemas.openxmlformats.org/package/2006/content-types"
+DEVICE_LABELS = {"cockpit": "Cube", "glue": "Glue", "mold": "Mold", "wall": "Wall"}
+INVENTORY_TITLE = "구축 구성 및 캡처 항목"
 SERVICE_NOTES = {
     "cockpit": ("Cube / 호스트 관리", "호스트 화면에 표시된 운영체제 정보와 구성 상태를 확인합니다.",
                 "운영체제 정보 및 호스트 구성"),
@@ -144,10 +150,73 @@ def screen_notes(kind, screen):
     return topic, summary, detail
 
 
-def write_report(folder, project, operator, rows, stamp, evidence=(), *, mode="미기재"):
+def inventory_pages(devices):
+    # Table dimensions match the inventory prototype in layout.pptx (pixels at 96 dpi).
+    widths = (110, 194, 235, 84, 585)
+    header_height = 44
+    max_height = 500
+    page = []
+    height = header_height
+    for device in devices:
+        lines = max(inventory_line_count(text, width - 24) for text, width in zip(device, widths))
+        row_height = min(max_height - header_height, max(44, 14 + 26 * lines))
+        if page and height + row_height > max_height:
+            yield page
+            page = []
+            height = header_height
+        page.append((device, row_height))
+        height += row_height
+    if page:
+        yield page
+
+
+def inventory_line_count(text, width):
+    estimated_width = 0
+    for char in text:
+        if east_asian_width(char) in {"F", "W"} or char in "mwMW":
+            estimated_width += 20
+        elif char.isdigit():
+            estimated_width += 11
+        else:
+            estimated_width += 14 if char.isalnum() else 7
+    return ceil(estimated_width / width)
+
+
+def fill_inventory(slide, page):
+    frame = slide.find(f".//{{{P}}}graphicFrame")
+    table = frame.find(f".//{{{A}}}tbl")
+    header, prototype = table.findall(f"{{{A}}}tr")
+    table.remove(prototype)
+    height = int(header.get("h"))
+    for label, group in groupby(page, lambda item: item[0][0]):
+        group = list(group)
+        for index, (device, row_height) in enumerate(group):
+            row = deepcopy(prototype)
+            height += row_height * 9525
+            row.set("h", str(row_height * 9525))
+            cells = row.findall(f"{{{A}}}tc")
+            values = device
+            if label == "Cube" and len(group) > 1:
+                if index == 0:
+                    cells[0].set("rowSpan", str(len(group)))
+                else:
+                    cells[0].set("vMerge", "1")
+                    values = ("", *device[1:])
+            for cell, value in zip(cells, values):
+                cell.find(f".//{{{A}}}t").text = value
+            table.append(row)
+    frame.find(f"{{{P}}}xfrm/{{{A}}}ext").set("cy", str(height))
+
+
+def write_report(folder, project, operator, rows, stamp, evidence=(), *, mode="미기재", devices=()):
     cover = {"TITLE": f"{project} 구축 완료 보고서", "OPERATOR": operator or "미기재", "MODE": mode, "DATE": stamp}
     slides = [(1, cover, None)]
-    for index, r in enumerate(rows, 1):
+    inventory = list(inventory_pages(devices))
+    for index, _ in enumerate(inventory, 1):
+        fields = {"KIND": "ABLESTACK / 장비 구성", "NAME": INVENTORY_TITLE,
+                  "SUBTITLE": f"{mode} 환경", "PAGE": f"{index:02d}"}
+        slides.append((4, fields, None))
+    for index, r in enumerate(rows, len(slides)):
         captured = r["status"] == "success"
         kind, screen = r.get("kind"), r.get("screen")
         topic, summary, detail = screen_notes(kind, screen)
@@ -195,6 +264,8 @@ def write_report(folder, project, operator, rows, stamp, evidence=(), *, mode="�
         for index, (layout, values, image) in enumerate(slides, 1):
             slide = ET.fromstring(src.read(f"ppt/slides/slide{layout}.xml"))
             fill_text(slide, values)
+            if layout == 4:
+                fill_inventory(slide, inventory[index - 2])
             links = ET.fromstring(src.read(f"ppt/slides/_rels/slide{layout}.xml.rels"))
             remove_where(links, lambda n: n.get("Type", "").endswith("/notesSlide"))
             if image is not None:

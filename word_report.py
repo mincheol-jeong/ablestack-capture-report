@@ -1,12 +1,13 @@
 """Write an editable Word report using the bundled Office Open XML template."""
 from copy import deepcopy
-from itertools import count
+from itertools import count, groupby
+from operator import itemgetter
 from pathlib import Path
 from posixpath import normpath
 from xml.etree import ElementTree as ET
 from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile
 
-from report import A, R, REL, TERMINAL_TOPICS, png_dimensions, screen_notes, xml
+from report import A, R, REL, INVENTORY_TITLE, TERMINAL_TOPICS, png_dimensions, screen_notes, xml
 
 W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 WP = "{http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing}"
@@ -14,7 +15,6 @@ DOCUMENT = "word/document.xml"
 DOCUMENT_RELS = "word/_rels/document.xml.rels"
 MC = "{http://schemas.openxmlformats.org/markup-compatibility/2006}"
 XML_SPACE = "{http://www.w3.org/XML/1998/namespace}space"
-DEVICE_LABELS = {"cockpit": "Cube", "glue": "Glue", "mold": "Mold", "wall": "Wall"}
 
 
 def text_run(paragraph, text):
@@ -36,29 +36,22 @@ def paragraph(body, text="", style="", keep_next=False):
     return node
 
 
-def add_inventory(body, table, devices, mode):
+def add_inventory(body, table, devices):
     prototype = table.findall(W + "tr")[1]
     table.remove(prototype)
-    merge_hosts = sum(kind == "cockpit" for kind, _, _, _ in devices) > 1
-    first_host = True
-    for kind, name, host, screens in devices:
-        if kind == "glue" and mode != "HCI":
-            continue
-        row = deepcopy(prototype)
-        cells = row.findall(W + "tc")
-        label = DEVICE_LABELS[kind]
-        if kind == "cockpit" and merge_hosts:
-            merge = "restart" if first_host else "continue"
-            properties = cells[0].find(W + "tcPr")
-            # The merge element precedes cell alignment in the Word schema.
-            properties.insert(1, ET.Element(W + "vMerge", {W + "val": merge}))
-            if not first_host:
-                label = ""
-            first_host = False
-        for cell, value in zip(cells, (label, name, host, ", ".join(screens) or "첨부된 화면 없음")):
-            if value:
-                text_run(cell.find(W + "p"), value)
-        table.append(row)
+    for label, group in groupby(devices, itemgetter(0)):
+        group = list(group)
+        for index, (_, *fields) in enumerate(group):
+            row = deepcopy(prototype)
+            cells = row.findall(W + "tc")
+            if label == "Cube" and len(group) > 1:
+                properties = cells[0].find(W + "tcPr")
+                # The merge element precedes cell alignment in the Word schema.
+                properties.insert(1, ET.Element(W + "vMerge", {W + "val": "continue" if index else "restart"}))
+            for cell, value in zip(cells, ("" if label == "Cube" and index else label, *fields)):
+                if value:
+                    text_run(cell.find(W + "p"), value)
+            table.append(row)
     body.append(table)
 
 
@@ -122,8 +115,8 @@ def write_word_report(folder, project, operator, mode, rows, stamp, devices, evi
             captured = sum(row["status"] == "success" for row in rows)
             paragraph(body, f"{mode} 환경의 관리 화면과 터미널 조회 기록을 정리했습니다. "
                             f"화면 기록 {len(rows)}건 중 {captured}건에 원본 캡처를 첨부했습니다.")
-            paragraph(body, "구축 구성 및 캡처 항목", "Heading2")
-            add_inventory(body, inventory, devices, mode)
+            paragraph(body, INVENTORY_TITLE, "Heading2")
+            add_inventory(body, inventory, devices)
 
             figures = count(1)
             if rows:

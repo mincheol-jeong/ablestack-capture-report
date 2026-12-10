@@ -15,9 +15,9 @@ from uuid import uuid4
 from browser import (PHYSICAL_NETWORK_LINKS, TRAFFIC_TABLE_READY, CaptureError, DriverError,
                      authenticate, capture_page, list_traffic_types, local_driver, target_route_ready)
 from capture_pages import physical_network_pages, physical_traffic_pages
-from config import KINDS, account_password, load, string
+from config import KINDS, account_password, load, origin, string
 from console_text import console_name, console_reason, console_text
-from report import png_dimensions, write_report
+from report import DEVICE_LABELS, png_dimensions, write_report
 from word_report import write_word_report
 
 KST = timezone(timedelta(hours=9))
@@ -163,8 +163,9 @@ def collect_targets(driver, targets, accounts, folder, startup_error):
                     print(f"[{index}/{len(targets)}] {console_name(row)}  {message}", flush=True)
         screens = dict.fromkeys(row.get("screen", "기본 화면") for row in rows[group_start:]
                                 if row["status"] == "success")
-        devices.append((first["kind"], first.get("device_name", first["name"]),
-                        urlsplit(first["url"]).hostname, list(screens)))
+        _, host, port = origin(first["url"])
+        devices.append((DEVICE_LABELS[first["kind"]], first.get("device_name", first["name"]),
+                        host, str(port), ", ".join(screens) or "첨부된 화면 없음"))
     return rows, devices
 
 
@@ -209,7 +210,7 @@ def main(argv=None, browser_factory=local_driver):
     if evidence_rows:
         result["verification_evidence"] = evidence_rows
     (folder / "results.json").write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    result_file = write_report(folder, project, operator, rows, stamp, evidence_rows, mode=mode)
+    result_file = write_report(folder, project, operator, rows, stamp, evidence_rows, mode=mode, devices=devices)
     word_file = write_word_report(folder, project, operator, mode, rows, stamp, devices, evidence_rows)
     print(word_file.resolve())
     print(result_file.resolve())

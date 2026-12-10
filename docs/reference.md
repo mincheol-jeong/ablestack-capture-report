@@ -1,6 +1,6 @@
 # 운영·개발 참고서
 
-[프로젝트 홈](../README.md) · [Windows 처음 사용하기](quickstart.md) · [Linux 설치 가이드](rocky9.md) · [v1.4.5 릴리스 노트](https://github.com/mincheol-jeong/ablestack-capture-report/releases/tag/v1.4.5)
+[프로젝트 홈](../README.md) · [Windows 처음 사용하기](quickstart.md) · [Linux 설치 가이드](rocky9.md) · [v1.4.6 릴리스 노트](https://github.com/mincheol-jeong/ablestack-capture-report/releases/tag/v1.4.6)
 
 ## Windows EXE 설정과 명령줄
 
@@ -52,7 +52,7 @@ Rocky Linux 9.8·9.9 기반 x86_64의 폐쇄망 설치에는 [배포용 RPM](roc
 
 ABLESTACK OS에서는 `aspkg -Uvh`로 RPM을 설치합니다. 실행 스크립트는 설치된 패키지를 `aspkg`로 확인하고 누락된 패키지를 `aspm`으로 설치합니다. 명령이 필요하지만 찾을 수 없으면 해당 명령의 이름을 표시하고 중단합니다.
 
-Rocky Linux 9.8 기반은 `1.4.5-1.el9_8` RPM을 사용합니다. 누락된 의존성을 채우기 위해 기존 glibc, Python 등 설치된 패키지의 버전 변경이나 제거가 필요하면 설치를 중단합니다. Rocky Linux 9.9 기반은 `1.4.5-1.el9_9` RPM을 사용합니다.
+Rocky Linux 9.8 기반은 `1.4.6-1.el9_8` RPM을 사용합니다. 누락된 의존성을 채우기 위해 기존 glibc, Python 등 설치된 패키지의 버전 변경이나 제거가 필요하면 설치를 중단합니다. Rocky Linux 9.9 기반은 `1.4.6-1.el9_9` RPM을 사용합니다.
 
 관리 PC에서 대상 주소에 접속할 수 있어야 합니다. Python 3.9 이상, curl, Chromium 또는 Google Chrome, 호환되는 ChromeDriver가 필요합니다. 별도의 pip 패키지나 Microsoft Office는 필요하지 않습니다.
 
@@ -191,13 +191,13 @@ python3 capture_report.py capture-settings.json --out ./output
 |---|---|
 | `output/<실행번호>/screenshots/*.png` | 캡처에 성공한 원본 화면입니다. 파일명 예시는 `Cube#1-개요.png`, `Glue-물리디스크.png`, `Mold-요약.png`입니다. |
 | `output/<실행번호>/report.pptx` | 표지에 작업명과 편집 가능한 작성 정보 표가 들어갑니다. 상세 슬라이드는 캡처 화면을 왼쪽에 크게 배치하고 오른쪽에 확인 항목, 대상 주소, 기록 시각을 표시합니다. 실패한 화면에는 사유가 표시됩니다. |
-| `output/<실행번호>/report.docx` | A4 표지, 장비명·IP·캡처 항목 요약 표, 화면별 확인 목적, 번호가 붙은 원본 캡처, 실패 사유와 현장 증빙이 들어 있습니다. Cube 행은 호스트 수에 맞춰 병합하고 HCI 구성에서는 Glue 행을 추가합니다. 대상 주소는 장비 요약에서 확인할 수 있습니다. |
+| `output/<실행번호>/report.docx` | A4 표지, 화면별 확인 목적, 번호가 붙은 원본 캡처, 실패 사유와 현장 증빙이 들어 있습니다. |
 | `output/<실행번호>/results.json` | 대상별 성공 여부, 시각, PNG 상대 경로 또는 실패 사유를 기록합니다. |
 | `output/<실행번호>/evidence/*.png` | `verification_evidence`에 등록한 현장 증빙 PNG의 사본입니다. |
 
 종료 코드는 모두 성공하면 `0`, 실패한 대상이 있는 보고서를 생성하면 `1`, 설정 또는 출력 오류가 발생하면 `2`입니다. 대상 주소를 기록할 때는 스킴, 호스트, 포트만 사용합니다. 로그인 자격 증명과 URL의 경로, 쿼리 및 해시는 메타데이터에서 제외합니다. 원본 PNG에는 브라우저 화면에 표시된 정보가 들어갑니다.
 
-[보고서 예시](../README.md#보고서-예시)에서 캡처 화면과 작업 상세 정보의 배치를 볼 수 있습니다.
+두 보고서 모두 표지 다음에 구성 요소, 장비명, IP, 포트, 캡처 항목을 담은 **구축 구성 및 캡처 항목** 표를 표시합니다. 여러 호스트가 있으면 Cube 구성 요소 셀을 병합합니다. Glue는 HCI에서만 표시되며, SCVM 터미널은 캡처가 완료되면 해당 Cube의 캡처 항목에 들어갑니다. PowerPoint 표가 한 슬라이드에 들어가지 않으면 열 제목을 반복해 다음 슬라이드에 이어서 표시합니다. [보고서 예시](../README.md#보고서-예시)
 
 ## 현장 시험 사진 추가
 

@@ -1,6 +1,6 @@
 # Windows에서 처음 보고서 만들기
 
-[프로젝트 홈](../README.md) · [v1.4.5 릴리스 노트](https://github.com/mincheol-jeong/ablestack-capture-report/releases/tag/v1.4.5) · [운영·개발 참고서](reference.md)
+[프로젝트 홈](../README.md) · [v1.4.6 릴리스 노트](https://github.com/mincheol-jeong/ablestack-capture-report/releases/tag/v1.4.6) · [운영·개발 참고서](reference.md)
 
 `CaptureReport.exe`를 실행하고 화면의 질문에 답하면 **Word 보고서 `report.docx`**와 **PowerPoint 보고서 `report.pptx`**가 만들어집니다. 보고서를 생성하는 PC에 Word나 PowerPoint를 설치할 필요는 없습니다.
 
@@ -23,7 +23,7 @@ IP는 장비의 주소이고, 포트는 같은 주소에서 어느 서비스에 
 
 ## 2. EXE 다운로드하기
 
-1. [v1.4.5 CaptureReport.exe](https://github.com/mincheol-jeong/ablestack-capture-report/releases/download/v1.4.5/CaptureReport.exe)를 받습니다.
+1. [v1.4.6 CaptureReport.exe](https://github.com/mincheol-jeong/ablestack-capture-report/releases/download/v1.4.6/CaptureReport.exe)를 받습니다.
 2. 바탕 화면이나 문서 폴더에 `ABLESTACK-Report` 폴더를 만들고 EXE를 넣습니다. 이미 사용 중이라면 작업 폴더의 EXE를 새 파일로 교체합니다.
 3. **폐쇄망**에서는 인터넷이 되는 PC에서 먼저 받은 뒤, 현장에서 허용하는 방법으로 관리 PC에 옮깁니다. EXE에는 실행에 필요한 패키지가 들어 있습니다.
 
@@ -77,11 +77,11 @@ ABLESTACK-Report/
 | 파일이나 폴더 | 열어 보면 |
 | --- | --- |
 | `report.pptx` | 화면별 슬라이드 왼쪽에 캡처가 크게 들어갑니다. 확인 항목, 대상 주소, 기록 시각은 오른쪽 작업 상세 정보에 표시되며, 실패한 화면에는 이유가 표시됩니다. |
-| `report.docx` | 첫 장은 표지입니다. 다음 장에는 장비명, IP, 캡처 항목을 모은 표가 있습니다. 본문은 화면별 확인 목적과 원본 캡처를 담고, 그림 아래에 번호와 화면 이름을 표시합니다. |
+| `report.docx` | 본문에서 화면별 확인 목적을 읽고 원본 캡처를 확인할 수 있습니다. 그림 아래에 번호와 화면 이름이 표시됩니다. |
 | `screenshots` | 성공한 캡처의 원본 PNG가 있습니다. `Cube#1-개요.png`처럼 이름으로 화면을 찾습니다. |
 | `results.json` | 각 화면의 캡처 결과와 기록 시간이 들어 있습니다. 메모장으로 열 수 있습니다. |
 
-두 파일의 표지에는 작업명과 작업자·구성 유형·작성 시각이 들어갑니다. 표지의 작성 정보는 파일을 연 뒤 편집할 수 있습니다. [보고서 예시](../README.md#보고서-예시)
+두 파일의 표지에는 작업명, 작업자, 구성 유형, 작성 시각이 들어갑니다. 다음 장의 **구축 구성 및 캡처 항목** 표에는 구성 요소, 장비명, IP, 포트, 첨부한 화면이 표시됩니다. 실행할 때 입력한 호스트명과 IP, 포트가 반영되며 포트 입력에서 Enter를 누르면 기본 포트가 표시됩니다. [보고서 예시](../README.md#보고서-예시)
 
 ### 기능 테스트 결과 직접 작성하기
 
