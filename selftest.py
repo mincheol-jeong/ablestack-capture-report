@@ -199,14 +199,16 @@ def verify_run(folder, expected, secret_values, with_evidence):
             copy = "\n".join(t.text or "" for t in slide.findall(".//a:t", ns))
             check(not any(text in copy for text in ("16. 구성 완료", "자동 캡처", "캡처 성공", "서비스 상태 담당자 확인", "{{")),
                   "보고서에 이전 문구 또는 자리표시자가 남음")
-            check(TEST_HEADER in copy.splitlines(), "보고서 공통 머리글 누락")
             check("작업 결과" not in copy.splitlines() and not re.search(r"^그림 \d+\.", copy, re.MULTILINE),
                   "PPTX 하단에 그림 캡션 또는 작업 결과가 남음")
             if index == 1:
-                check(all(text in copy for text in ("ABLESTACK", data["project"] + " 구축 완료 보고서",
-                                                    "작업자", data.get("operator", "미기재"))),
+                check(all(text in copy for text in (data["project"] + " 구축 완료 보고서",
+                                                    "작업자", data.get("operator", "미기재"), "구성 유형",
+                                                    data["deployment_type"], "작성 시각", data["generated"])),
                       "보고서 표지 정보 누락")
+                check(slide.find(".//a:tbl", ns) is not None, "PPTX 표지에 편집 가능한 작성 정보 표 누락")
             elif index <= len(rows) + 1:
+                check(TEST_HEADER in copy.splitlines(), "보고서 공통 머리글 누락")
                 row = rows[index - 2]
                 check(all(text in copy for text in (row["name"].replace(" · ", " "), row["endpoint"], row["time"], "확인 항목")),
                       "상세 제목, 메타데이터 또는 확인 항목 누락")
@@ -231,23 +233,50 @@ def verify_word_report(folder, data, secret_values):
     with ZipFile(folder / "report.docx") as report:
         check(report.testzip() is None, "Word 보고서 압축 검사 실패")
         body = ET.fromstring(report.read("word/document.xml"))
-        copy = "\n".join(element.text or "" for element in body.iter(word + "t"))
-        for value in (TEST_HEADER, data["project"], data.get("operator", "미기재"),
-                      data["deployment_type"], data["generated"]):
-            check(value in copy, "Word 보고서 기본 정보 누락")
-        check(all(secret not in copy for secret in secret_values), "Word 보고서에 인증 정보가 포함됨")
+        def text(paragraph):
+            return "".join(element.text or "" for element in paragraph.iter(word + "t"))
+
+        main = body.find(word + "body")
+        paragraphs = [text(node) for node in main.findall(word + "p")]
+        copy = "\n".join(paragraphs)
+        check([value for value in paragraphs if value][:2] == [data["project"] + " 구축 완료 보고서", TEST_HEADER],
+              "Word 보고서 표지 또는 본문 제목 불일치")
+        check(not any(label in copy for label in ("대상 주소", "기록 시각", "현장에서 직접 수행합니다.")),
+              "Word 보고서에 이전 안내문 또는 이미지별 메타데이터가 남음")
+        cover, summary = main.findall(word + "tbl")
+        cover_fields = [[text(cell) for cell in row.findall(word + "tc")] for row in cover.findall(word + "tr")]
+        check(cover_fields == [["작업자", data.get("operator", "미기재")],
+                               ["구성 유형", data["deployment_type"]], ["작성 시각", data["generated"]]],
+              "Word 보고서 표지의 작성 정보 누락")
+        first_header = main.find(f"{word}sectPr/{word}headerReference[@{word}type='first']")
+        check(first_header is not None, "Word 보고서 첫 페이지 배경 누락")
+        table_rows = summary.findall(word + "tr")
+        check([text(cell) for cell in table_rows[0].findall(word + "tc")] ==
+              ["구성 요소", "장비명", "IP", "캡처 항목"], "Word 구성 요약의 열 불일치")
+        labels = [text(row.find(word + "tc")) for row in table_rows[1:]]
+        check(labels.count("Cube") == int(any(row["kind"] == "cockpit" for row in data["targets"])),
+              "Word 구성 요약의 Cube 셀 병합 또는 표시 오류")
+        inventory = text(summary)
+        check(all(secret not in copy and secret not in inventory for secret in secret_values),
+              "Word 보고서에 인증 정보가 포함됨")
+        check(("Glue" in inventory) == (data["deployment_type"] == "HCI"), "Word 보고서의 Glue 표시 조건 불일치")
         expected_media = set()
+        captions = []
         for index, row in enumerate(data["targets"] + data.get("verification_evidence", []), 1):
             heading = row["name"].replace(" · ", " ") if "endpoint" in row else row["name"]
             check(heading in copy, "Word 보고서 화면 제목 누락")
-            for key in ("endpoint", "time", "reason", "category", "note"):
+            if "endpoint" in row:
+                check(urlsplit(row["endpoint"]).hostname in inventory, "Word 구성 요약에 대상 IP 누락")
+            for key in ("reason", "category", "note"):
                 if row.get(key):
                     check(row[key] in copy, f"Word 보고서의 {key} 누락")
             if "png" in row:
+                captions.append(f"<그림 {len(captions) + 1}> {heading}")
                 part = f"word/media/capture{index}.png"
                 expected_media.add(part)
                 check(report.read(part) == (folder / row["png"]).read_bytes(), "Word 보고서의 원본 PNG 불일치")
-        check({part for part in report.namelist() if part.startswith("word/media/")} == expected_media,
+        check([line for line in paragraphs if line.startswith("<그림 ")] == captions, "Word 그림 캡션 또는 번호 불일치")
+        check({part for part in report.namelist() if part.startswith("word/media/capture")} == expected_media,
               "Word 보고서의 PNG 목록 불일치")
 
 

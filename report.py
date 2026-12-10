@@ -114,7 +114,8 @@ def fill_text(slide, fields):
             info = shape.find(f"{{{P}}}nvSpPr/{{{P}}}cNvPr")
             if info is not None and info.get("name") in {"Address divider", "Time divider"}:
                 tree.remove(shape)
-    for shape in slide.findall(f".//{{{P}}}sp"):
+    text_containers = slide.findall(f".//{{{P}}}sp") + slide.findall(f".//{{{A}}}tc")
+    for shape in text_containers:
         width = shape.find(f"{{{P}}}spPr/{{{A}}}xfrm/{{{A}}}ext")
         for run in shape.iter(f"{{{A}}}r"):
             node = run.find(f"{{{A}}}t")
@@ -143,8 +144,8 @@ def screen_notes(kind, screen):
     return topic, summary, detail
 
 
-def write_report(folder, project, operator, rows, stamp, evidence=()):
-    cover = {"TITLE": f"{project} 구축 완료 보고서", "OPERATOR": operator or "미기재", "DATE": stamp.split(" ", 1)[0]}
+def write_report(folder, project, operator, rows, stamp, evidence=(), *, mode="미기재"):
+    cover = {"TITLE": f"{project} 구축 완료 보고서", "OPERATOR": operator or "미기재", "MODE": mode, "DATE": stamp}
     slides = [(1, cover, None)]
     for index, r in enumerate(rows, 1):
         captured = r["status"] == "success"

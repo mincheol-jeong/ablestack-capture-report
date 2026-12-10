@@ -147,4 +147,4 @@ def expand_pages(targets, mode, master, ccvm_ip):
         else:
             pages = wall_pages(target, hosts, ccvm_ip)
         for screen in pages:
-            yield dict(screen, session_group=group)
+            yield dict(screen, session_group=group, device_name=target["name"])

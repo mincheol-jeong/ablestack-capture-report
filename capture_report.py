@@ -137,11 +137,13 @@ def capture_target(driver, target, folder, prefix, login_error):
 
 def collect_targets(driver, targets, accounts, folder, startup_error):
     rows = []
+    devices = []
     indexed_targets = enumerate(targets, 1)
     groups = groupby(indexed_targets, key=lambda entry: entry[1].get("session_group", entry[0]))
     for group_number, (_, entries) in enumerate(groups, 1):
         group = list(entries)
         _, first = group[0]
+        group_start = len(rows)
         prefix = SCREENSHOT_PREFIX.get(first["kind"], f"Cube#{group_number}")
         login_error = startup_error
         with ExitStack() as session:
@@ -159,7 +161,11 @@ def collect_targets(driver, targets, accounts, folder, startup_error):
                     message = (console_text("캡처 완료", "Captured") if row["status"] == "success"
                                else console_reason(row["reason"], "Capture failed. See results.json for details."))
                     print(f"[{index}/{len(targets)}] {console_name(row)}  {message}", flush=True)
-    return rows
+        screens = dict.fromkeys(row.get("screen", "기본 화면") for row in rows[group_start:]
+                                if row["status"] == "success")
+        devices.append((first["kind"], first.get("device_name", first["name"]),
+                        urlsplit(first["url"]).hostname, list(screens)))
+    return rows, devices
 
 
 def main(argv=None, browser_factory=local_driver):
@@ -195,7 +201,7 @@ def main(argv=None, browser_factory=local_driver):
             startup_error = None
         except (CaptureError, OSError) as exc:
             startup_error = str(exc) if isinstance(exc, CaptureError) else "브라우저 실행 권한과 경로를 확인합니다."
-        rows = collect_targets(driver, targets, accounts, folder, startup_error)
+        rows, devices = collect_targets(driver, targets, accounts, folder, startup_error)
     stamp = timestamp()
     result = {"project": project, "deployment_type": mode, "generated": stamp, "targets": rows}
     if operator:
@@ -203,8 +209,8 @@ def main(argv=None, browser_factory=local_driver):
     if evidence_rows:
         result["verification_evidence"] = evidence_rows
     (folder / "results.json").write_text(json.dumps(result, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    result_file = write_report(folder, project, operator, rows, stamp, evidence_rows)
-    word_file = write_word_report(folder, project, operator, mode, rows, stamp, evidence_rows)
+    result_file = write_report(folder, project, operator, rows, stamp, evidence_rows, mode=mode)
+    word_file = write_word_report(folder, project, operator, mode, rows, stamp, devices, evidence_rows)
     print(word_file.resolve())
     print(result_file.resolve())
     return int(any(r["status"] != "success" for r in rows))
