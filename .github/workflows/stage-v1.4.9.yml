@@ -1,0 +1,52 @@
+name: Stage validated v1.4.9 packages
+
+on:
+  push:
+    branches: [codex/stage-release-v1.4.9]
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  stage:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 12
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: mincheol-jeong/ablestack-capture-report
+      RELEASE_SHA: '7dc6d811d8a1fe5ac011ea70abaa2d27fb544fbe'
+      ROCKY_SHA: '94d2119626c07b7b94337e0791b79004bc55ecc7'
+      WINDOWS_SHA: '841215031592aefc3e81803b6079fc7376952a1d'
+    steps:
+      - name: Download packages that passed Windows and Rocky tests
+        run: |
+          set -euo pipefail
+          fetch() {
+            local id=$1 expected=$2 artifact=$3
+            test "$(gh run view "$id" --json headSha,conclusion --jq '[.conclusion,.headSha]|join(" ")')" = "success $expected"
+            gh run download "$id" --name "$artifact" --dir release
+          }
+          fetch 48688259919 "$WINDOWS_SHA" capture-report-windows-exe &
+          windows=$!
+          fetch 48688207446 "$ROCKY_SHA" capture-report-rocky9-rpm &
+          rocky98=$!
+          fetch 48688207019 "$ROCKY_SHA" capture-report-rocky9-rpm &
+          rocky99=$!
+          wait "$windows"
+          wait "$rocky98"
+          wait "$rocky99"
+      - name: Check hashes and stage the Windows EXE and Rocky RPMs
+        run: |
+          set -euo pipefail
+          cd release
+          sha256sum -c <<'CHECKSUMS'
+          7f39b8bdd43a886372bf3e1338fc556e9ee5b3479e928424821baf569df95fc4  CaptureReport.exe
+          03bb941dd8216b8406e90476497caf83a14691c11ef7a9a275f5ec1f524575e6  ablestack-capture-report-1.4.9-1.el9_8.x86_64.rpm
+          5cae34ad9081aac899191e588758fc7c31600356382f6ca66049c535e421ce53  ablestack-capture-report-1.4.9-1.el9_9.x86_64.rpm
+          CHECKSUMS
+          sha256sum CaptureReport.exe > CaptureReport.exe.sha256
+          sha256sum -c -- *.rpm.sha256
+          test "$(gh release view v1.4.9 --json isDraft,targetCommitish --jq '[.isDraft,.targetCommitish]|join(" ")')" = "true $RELEASE_SHA"
+          gh release upload v1.4.9 ./*
+          sha256sum ./*
