@@ -4,17 +4,17 @@ ABLESTACK 관리 화면을 캡처해 **Word와 PowerPoint 구축 완료 보고�
 
 ## 최신 배포 파일
 
-**v1.4.8**의 Windows EXE와 Linux RPM입니다. Linux는 ABLESTACK OS의 기반 버전이나 일반 Rocky Linux의 버전에 맞는 파일을 선택하세요. **[v1.4.8 릴리스 노트](https://github.com/mincheol-jeong/ablestack-capture-report/releases/tag/v1.4.8)** · [전체 버전별 변경 사항](https://github.com/mincheol-jeong/ablestack-capture-report/releases)
+**v1.4.9**의 Windows EXE와 Linux RPM입니다. Linux는 ABLESTACK OS의 기반 버전이나 일반 Rocky Linux의 버전에 맞는 파일을 선택하세요. **[v1.4.9 릴리스 노트](https://github.com/mincheol-jeong/ablestack-capture-report/releases/tag/v1.4.9)** · [전체 버전별 변경 사항](https://github.com/mincheol-jeong/ablestack-capture-report/releases)
 
 | 실행 환경 | 다운로드 | 설치·실행 가이드 |
 | --- | --- | --- |
-| Windows 10 이상, Windows Server 2019 이상 (x64) | [CaptureReport.exe](https://github.com/mincheol-jeong/ablestack-capture-report/releases/download/v1.4.8/CaptureReport.exe) | [Windows 처음 사용하기](docs/quickstart.md) |
-| Rocky Linux 9.8 기반 (x86_64) | [`1.4.8-1.el9_8` RPM](https://github.com/mincheol-jeong/ablestack-capture-report/releases/download/v1.4.8/ablestack-capture-report-1.4.8-1.el9_8.x86_64.rpm) | [Linux 설치 가이드](docs/rocky9.md) |
-| Rocky Linux 9.9 기반 (x86_64) | [`1.4.8-1.el9_9` RPM](https://github.com/mincheol-jeong/ablestack-capture-report/releases/download/v1.4.8/ablestack-capture-report-1.4.8-1.el9_9.x86_64.rpm) | [Linux 설치 가이드](docs/rocky9.md) |
+| Windows 10 이상, Windows Server 2019 이상 (x64) | [CaptureReport.exe](https://github.com/mincheol-jeong/ablestack-capture-report/releases/download/v1.4.9/CaptureReport.exe) | [Windows 처음 사용하기](docs/quickstart.md) |
+| Rocky Linux 9.8 기반 (x86_64) | [`1.4.9-1.el9_8` RPM](https://github.com/mincheol-jeong/ablestack-capture-report/releases/download/v1.4.9/ablestack-capture-report-1.4.9-1.el9_8.x86_64.rpm) | [Linux 설치 가이드](docs/rocky9.md) |
+| Rocky Linux 9.9 기반 (x86_64) | [`1.4.9-1.el9_9` RPM](https://github.com/mincheol-jeong/ablestack-capture-report/releases/download/v1.4.9/ablestack-capture-report-1.4.9-1.el9_9.x86_64.rpm) | [Linux 설치 가이드](docs/rocky9.md) |
 
-Windows 10·11과 Windows Server 2022는 이전 배포본에서 실행을 확인했습니다. v1.4.8은 Windows Server 2022에서 두 형식의 보고서 생성을 확인했습니다. Windows Server 2019 등 그 밖의 지원 대상 버전은 해당 환경에서 실행 테스트가 필요합니다.
+Windows 10·11과 Windows Server 2022는 이전 배포본에서 실행을 확인했습니다. v1.4.9는 Windows Server 2022에서 두 형식의 보고서 생성을 확인했습니다. Windows Server 2019 등 그 밖의 지원 대상 버전은 해당 환경에서 실행 테스트가 필요합니다.
 
-v1.4.8은 Diplo의 Cube 터미널이 프레임 안에 표시될 때 캡처하지 못하던 문제를 수정했습니다. Cube·SCVM·CCVM 터미널에 같은 감지 방식을 적용합니다.
+v1.4.9는 Diplo에서 Cockpit의 터미널 메뉴를 통해 Cube·SCVM·CCVM 화면을 열고, 터미널 프레임 안에서 명령 실행을 확인합니다. 캡처를 시작하면 콘솔에서 브라우저 버전 바로 아래에 `ablestack-capture-report v1.4.9`가 표시됩니다.
 
 이 도구는 Microsoft Office 없이 폐쇄망에서 보고서를 생성합니다. Linux는 Rocky Linux 9.8·9.9 컨테이너에서 폐쇄망 설치와 두 형식의 보고서 생성을 확인했습니다. 9.8용 RPM은 설치된 `glibc`와 Python 등 기존 시스템 패키지의 버전을 보존합니다.
 
