@@ -1,6 +1,7 @@
 """Run the installed capture tool against Rocky's actual local Cockpit component."""
 
 import os
+from pathlib import Path
 import shutil
 import socket
 import subprocess
@@ -41,8 +42,8 @@ with subprocess.Popen([
             images, _ = capture_page(driver, target)
             assert len(images) == 1 and len(images[0]) > 20000
             assert driver.script("return !!document.querySelector('.xterm-helper-textarea');")
-            assert driver.script("return document.querySelector('.xterm-accessibility-tree')"
-                                 "?.textContent.includes('$ java --version');")
-        print("Installed RPM captured the genuine Cockpit terminal with automatic WebGL2 recovery.", flush=True)
+            invocation = Path(os.environ["HOME"]) / "java-version-invoked"
+            assert invocation.read_text(encoding="ascii").strip() == "--version"
+        print("Installed RPM ran java --version and captured the genuine Cockpit terminal.", flush=True)
     finally:
         service.terminate()
