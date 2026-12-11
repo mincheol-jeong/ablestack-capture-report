@@ -13,7 +13,7 @@ from threading import Thread
 import time
 
 from browser import CONNECTION_ERRORS, FORM, FRAMES, CaptureError, DriverError, check_origin
-from console_text import console_text
+from console_text import console_text, print_application_version
 
 
 class DevToolsPipe:
@@ -253,8 +253,11 @@ def local_edge(timeout):
                         raise DriverError("Edge 테스트 탭 준비 실패")
             except DriverError:
                 raise CaptureError("Edge DevTools를 시작하지 못했습니다. Edge 버전과 실행 정책을 확인합니다.") from None
-            print(console_text("설치된 Microsoft Edge 사용 (DevTools 대체 모드)",
-                               "Using installed Microsoft Edge (DevTools fallback mode)"), flush=True)
+            product = connection.request("Browser.getVersion", timeout=timeout).get("product", "")
+            name = "Microsoft Edge " + product.partition("/")[2] if "/" in product else "Microsoft Edge"
+            print(console_text(f"설치된 {name} 사용 (DevTools 대체 모드)",
+                               f"Using installed {name} (DevTools fallback mode)"), flush=True)
+            print_application_version()
             yield driver
         finally:
             with suppress(DriverError):

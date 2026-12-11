@@ -16,6 +16,7 @@ from urllib.parse import parse_qs, urlsplit
 from uuid import uuid4
 
 from config import origin
+from console_text import print_application_version
 
 ELEMENT = "element-6066-11e4-a52e-4f735466cecf"
 USER = 'input[autocomplete="username"],input[name="username"],input[name="user"],input#username,input[type="email"],input[type="text"]'
@@ -26,6 +27,7 @@ WALL_WAIT_FAILURES = {
     "content": "Wall 대시보드는 열렸지만 화면에 렌더링된 패널을 찾지 못했습니다.",
 }
 TERMINAL_FONT_SIZE = round(16 * 1.2)  # Cockpit의 기본 글자 크기는 16px이며 설정은 정수 단위입니다.
+TERMINAL_FRAME = 'iframe[name^="cockpit"][name$="/system/terminal"], iframe[src*="/system/terminal.html"]'
 DEFAULTS = {
     "cockpit": {"user": "#login-user-input", "password": "#login-password-input", "submit": "#login-button",
                 # ABLESTACK 메뉴는 초기 안내 문단을 실제 상태 요약으로 바꾼 뒤 캡처합니다.
@@ -629,11 +631,26 @@ return Array.from(document.querySelectorAll(arguments[0])).filter(el => el.tagNa
 LOGIN_ERROR = VISIBLE + """
 return !!find(arguments[0], el => visible(el) && !!el.innerText.trim());
 """
+TERMINAL_MENU = VISIBLE + """
+const expected = new URL(arguments[0]);
+if (location.origin !== expected.origin) return false;
+const link = find('a[href]', el => onScreen(el) && el.href === expected.href &&
+  (!el.target || el.target === '_self') && !el.hasAttribute('download'));
+if (!link) return false;
+link.click();
+return true;
+"""
 TERMINAL = r"""
-const [url, action, value] = arguments;
+const [url, action, value, inFrame] = arguments;
 const expected = new URL(url);
-if (location.origin !== expected.origin ||
-    location.pathname.replace(/\/$/, '') !== expected.pathname.replace(/\/$/, '')) return null;
+try {
+  const topLocation = window.top.location;
+  if (window.origin !== expected.origin || topLocation.origin !== expected.origin ||
+      topLocation.pathname.replace(/\/$/, '') !== expected.pathname.replace(/\/$/, '')) return null;
+} catch (_) {
+  return null;
+}
+if (inFrame && (window === window.top || !location.pathname.endsWith('/system/terminal.html'))) return null;
 
 function onScreen(el) {
   const view = el.ownerDocument.defaultView, r = el.getBoundingClientRect();
@@ -662,8 +679,10 @@ function findTerminal(doc) {
 function bufferRows(terminal) {
   // Cockpit mounts xterm under a React host node. Releases store it on the
   // component or in its state. Only read the public buffer of this widget.
-  const mount = terminal.parentElement;
-  const key = Object.keys(mount).find(key => /^__react(Fiber|InternalInstance)\$/.test(key));
+  let mount = terminal.parentElement, key;
+  while (mount && !(key = Object.keys(mount).find(key => /^__react(Fiber|InternalInstance)\$/.test(key)))) {
+    mount = mount.parentElement;
+  }
   if (!key) return [];
   for (let owner = mount[key]; owner; owner = owner.return) {
     const component = owner.stateNode;
@@ -685,7 +704,7 @@ function bufferRows(terminal) {
 }
 
 const found = findTerminal(document);
-if (!found) return null;
+if (!found) return inFrame && action === 'ready' ? 'waiting-widget' : null;
 const {terminal, input} = found;
 let rows = bufferRows(terminal);
 if (!rows.some(row => row.trim())) {
@@ -802,6 +821,7 @@ class Driver:
                     raise CaptureError("실제로 시작한 Chromium 버전이 다릅니다. CaptureReport RPM을 확인합니다.")
                 if not self.version_reported:
                     print(f"Chromium {version}", flush=True)
+                    print_application_version()
                     self.version_reported = True
             yield
         finally:
@@ -1042,11 +1062,46 @@ def inventory_command(alias, token):
     )
 
 
+def open_terminal(driver, target):
+    url = target["url"]
+    if target_route_ready(driver, target):
+        # Discard the previous shell before querying another appliance on this host.
+        overview = urlsplit(url)._replace(path="/system", query="", fragment="").geturl()
+        driver.navigate(overview)
+        driver.check_origin(url)
+    driver.script("localStorage.setItem('terminal:font-size', String(arguments[0]));", TERMINAL_FONT_SIZE)
+    # Keep the authenticated Cockpit shell when following its terminal menu.
+    try:
+        timeout = min(driver.timeout, 2)
+        failure = "Cockpit 터미널 주소를 열지 못했습니다."
+        wait_for(lambda: driver.script(TERMINAL_MENU, url), timeout, failure)
+        wait_for(lambda: target_route_ready(driver, target), timeout, failure)
+        return
+    except CaptureError:
+        driver.check_origin(url)
+    driver.navigate(url)
+
+
 def run_terminal(driver, target):
+    use_frame = False
+
     def terminal(action, value=None):
+        nonlocal use_frame
         if not target_route_ready(driver, target):
-            return None
-        return driver.script(TERMINAL, target["url"], action, value)
+            return "waiting-route" if action == "ready" else None
+        args = (target["url"], action, value)
+        if action != "ready":
+            if use_frame:
+                return driver.frame_script(TERMINAL_FRAME, TERMINAL, *args, True)
+            return driver.script(TERMINAL, *args, False)
+        # Use the browser's own frame context for the Cockpit terminal page.
+        # Older layouts and nested frames can still be read from the shell DOM.
+        frame_state = driver.frame_script(TERMINAL_FRAME, TERMINAL, *args, True)
+        if frame_state == "ready":
+            use_frame = True
+            return frame_state
+        shell_state = driver.script(TERMINAL, *args, False)
+        return shell_state or frame_state
 
     state = None
 
@@ -1056,6 +1111,10 @@ def run_terminal(driver, target):
         return state == "ready"
 
     def readiness_failure():
+        if state == "waiting-route":
+            return "Cockpit 터미널 주소를 열지 못했습니다. 로그인 세션과 터미널 메뉴를 확인합니다."
+        if state == "waiting-widget":
+            return "Cockpit 터미널 페이지는 열렸으나 입력 영역이 렌더링되지 않았습니다."
         if state == "waiting-output":
             return "Cockpit 터미널은 열렸으나 초기 셸 출력을 읽지 못했습니다."
         return "Cockpit 터미널 입력 영역을 찾지 못했습니다. Cube에서 터미널 메뉴가 열리는지 확인합니다."
@@ -1142,9 +1201,7 @@ def capture_page(driver, target, previous_page=None):
 
         wait_for(select_traffic, driver.timeout, f"Mold의 {traffic} 트래픽 유형을 열지 못했습니다.")
     elif target.get("terminal"):
-        driver.check_origin(url)
-        driver.script("localStorage.setItem('terminal:font-size', String(arguments[0]));", TERMINAL_FONT_SIZE)
-        driver.navigate(url)
+        open_terminal(driver, target)
     elif explicit and driver.check_origin(url) != url:
         driver.navigate(url)
 
