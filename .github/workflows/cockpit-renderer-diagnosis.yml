@@ -1,0 +1,54 @@
+name: Diagnose the Cockpit terminal in the released Chromium
+on:
+  push:
+    branches: [codex/cockpit-renderer-diagnosis]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Run an authenticated Cockpit on an isolated Rocky system
+        run: |
+          set -euo pipefail
+          rpm="$RUNNER_TEMP/capture-report.rpm"
+          curl --fail --location --retry 3 \
+            --output "$rpm" https://github.com/mincheol-jeong/ablestack-capture-report/releases/download/v1.4.10/ablestack-capture-report-1.4.10-1.el9_9.x86_64.rpm
+          printf '%s  %s\n' 92ab911f2ea92836b0ee4bf287549a559fac3985ba6fed020de2103ab75e5a79 "$rpm" | sha256sum -c
+          container=$(docker run -d --cap-add SYS_ADMIN \
+            --security-opt seccomp=unconfined --security-opt apparmor=unconfined \
+            -v "$rpm:/installer.rpm:ro" -v "$PWD/cockpit_probe.py:/probe.py:ro" rockylinux:9.9.20261112 sleep infinity)
+          trap 'docker logs --tail 40 "$container"; docker rm -f "$container" >/dev/null' EXIT
+          docker exec -i "$container" bash -s <<'SETUP'
+          set -euo pipefail
+          dnf -q -y --setopt=install_weak_deps=False install cockpit-ws cockpit-system passwd dbus-daemon
+          rpm -q cockpit-system
+          rpm -Uvh /installer.rpm
+          app=/usr/share/ablestack/capture-report
+          "$app/CaptureReport.sh" "$app/hci.example.json" --check >/tmp/capture-check.log
+          useradd --create-home reporttest
+          python3 -c 'import secrets; print(secrets.token_hex(18))' > /run/cockpit-test-pass
+          chown reporttest /run/cockpit-test-pass
+          chmod 0600 /run/cockpit-test-pass
+          printf 'reporttest:%s\n' "$(</run/cockpit-test-pass)" | chpasswd
+          ln -s /usr/bin/rpm /usr/local/bin/aspkg
+          mkdir -p /run/dbus
+          dbus-daemon --system --fork
+          SETUP
+          docker exec -d "$container" bash -c 'exec /usr/libexec/cockpit-ws --no-tls --address 127.0.0.1 --port 9090 >/tmp/cockpit-ws.log 2>&1'
+          docker exec "$container" bash -c 'curl --retry 5 --retry-connrefused --fail --silent http://127.0.0.1:9090/ >/dev/null || { cat /tmp/cockpit-ws.log; exit 1; }'
+          docker exec --user reporttest --env HOME=/home/reporttest "$container" python3 /probe.py stock
+          docker exec -i "$container" bash -s <<'GRAPHICS'
+          set -euo pipefail
+          dnf -q -y --setopt=install_weak_deps=False install mesa-dri-drivers mesa-libEGL mesa-libGL mesa-vulkan-drivers
+          curl --fail --silent --location --retry 3 \
+            --output /tmp/chrome.zip https://storage.googleapis.com/chrome-for-testing-public/159.0.8154.59/linux64/chrome-linux64.zip
+          python3 -m zipfile -e /tmp/chrome.zip /opt
+          chmod +x /opt/chrome-linux64/chrome /opt/chrome-linux64/chrome_crashpad_handler
+          GRAPHICS
+          docker exec --user reporttest --env HOME=/home/reporttest --env LIBGL_ALWAYS_SOFTWARE=1 \
+            --env EGL_PLATFORM=surfaceless "$container" python3 /probe.py shell-gl shell-vulkan full-chrome
