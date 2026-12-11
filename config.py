@@ -68,16 +68,16 @@ def validate_wall_details(item):
         string(item["vm_group"], "Wall vm_group")
 
 
-def host_url(kind, ip, port=None):
+def host_url(kind, ip, port=None, scheme=None):
     try:
         address = ipaddress.ip_address(string(ip, "IP"))
     except ValueError:
         raise ValueError("IPv4 또는 IPv6 주소를 확인합니다.") from None
-    _, scheme, default_port, path = KINDS[kind]
+    _, default_scheme, default_port, path = KINDS[kind]
     if port is None:
         port = default_port
     host = f"[{address}]" if address.version == 6 else str(address)
-    return f"{scheme}://{host}:{port}{path}"
+    return f"{scheme or default_scheme}://{host}:{port}{path}"
 
 
 def account_password(account):
@@ -147,6 +147,8 @@ def load(path):
     mold_host = None
     for kind, item in entries:
         fields = FIELDS | DETAIL_FIELDS.get(kind, set())
+        if kind == "mold":
+            fields = fields | {"scheme"}
         require(isinstance(item, dict) and not (set(item) - fields), f"{kind} 항목 또는 키를 확인합니다.")
         if details and kind == "wall":
             validate_wall_details(item)
@@ -157,10 +159,14 @@ def load(path):
         if "port" in item:
             require("url" not in item, f"{name}의 포트는 url 안에 입력합니다.")
             require(type(port) is int and 1 <= port <= 65535, f"{name}의 port에 1~65535 사이의 정수를 입력합니다.")
+        scheme = item.get("scheme")
+        if "scheme" in item:
+            require(scheme in ("http", "https") and "url" not in item,
+                    "Mold의 scheme은 IP와 함께 http 또는 https로 지정합니다.")
         ip = item.get("ip")
         if kind == "wall" and wall_uses_ccvm:
             ip = ccvm_ip or mold_host
-        url = endpoint(item["url"]) if "url" in item else host_url(kind, ip, port)
+        url = endpoint(item["url"]) if "url" in item else host_url(kind, ip, port, scheme)
         if kind == "mold":
             mold_host = urlsplit(url).hostname
         login = urljoin(url, "/login") if kind == "wall" and (details or "url" not in item) else url

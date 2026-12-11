@@ -35,6 +35,7 @@ type siteTarget struct {
 	Name              string `json:"name"`
 	IP                string `json:"ip,omitempty"`
 	Port              int    `json:"port,omitempty"`
+	Scheme            string `json:"scheme,omitempty"`
 	Account           string `json:"account"`
 	AllowUntrustedTLS bool   `json:"allow_untrusted_tls"`
 	SettleSeconds     int    `json:"settle_seconds,omitempty"`
@@ -62,6 +63,14 @@ func (w *siteSetup) collect(options executionOptions, operator string) siteConfi
 	mode := modes[w.ask(consoleText("구성 유형 (1 HCI / 2 VM / 3 Standalone)", "Deployment type (1 HCI / 2 VM / 3 Standalone)"), "", consoleText("1, 2, 3 중 하나를 입력하세요.", "Enter 1, 2, or 3."), func(value string) bool {
 		return modes[value] != ""
 	})]
+	version := w.ask(consoleText("ABLESTACK 버전 (1 Europa / 2 Diplo)", "ABLESTACK version (1 Europa / 2 Diplo)"),
+		"", consoleText("1 또는 2를 입력하세요.", "Enter 1 or 2."), func(value string) bool {
+			return value == "1" || value == "2"
+		})
+	cubePort, gluePort, moldPort, wallPort := 19090, 18443, 18443, 18081
+	if version == "2" {
+		cubePort, gluePort, moldPort, wallPort = 9090, 8443, 8080, 8081
+	}
 	if runtime.GOOS != "linux" {
 		if options.NetworkMode == "" {
 			options.NetworkMode = w.networkMode(defaultNetworkMode())
@@ -107,7 +116,7 @@ func (w *siteSetup) collect(options executionOptions, operator string) siteConfi
 				return textWithin(42)(value) && !names[value]
 			})
 		names[name] = true
-		host := w.target(name, 19090, allowUntrusted)
+		host := w.target(name, cubePort, allowUntrusted)
 		host.Account = "cockpit"
 		if !shared {
 			if hostCount > 1 {
@@ -132,11 +141,20 @@ func (w *siteSetup) collect(options executionOptions, operator string) siteConfi
 	}
 
 	if mode == "hci" {
-		config.Services["glue"], config.Accounts["glue"] = w.service("glue", "Glue", 18443, allowUntrusted)
+		config.Services["glue"], config.Accounts["glue"] = w.service("glue", "Glue", gluePort, allowUntrusted)
 	}
-	config.Services["mold"], config.Accounts["mold"] = w.service("mold", "Mold", 18080, allowUntrusted)
+	moldScheme := "https"
+	if version == "2" {
+		moldScheme = w.ask(consoleText("Mold 접속 방식 (http / https)", "Mold protocol (http / https)"),
+			"http", consoleText("http 또는 https를 입력하세요.", "Enter http or https."), func(value string) bool {
+				return strings.EqualFold(value, "http") || strings.EqualFold(value, "https")
+			})
+	}
+	mold := w.target("Mold", moldPort, allowUntrusted)
+	mold.Account, mold.Scheme = "mold", strings.ToLower(moldScheme)
+	config.Services["mold"], config.Accounts["mold"] = mold, w.account("Mold")
 	config.Services["wall"] = siteTarget{
-		Name: "Wall", Port: w.port("Wall", 18081), Account: "wall",
+		Name: "Wall", Port: w.port("Wall", wallPort), Account: "wall",
 		AllowUntrustedTLS: allowUntrusted, SettleSeconds: 4,
 	}
 	config.Accounts["wall"] = w.account("Wall")

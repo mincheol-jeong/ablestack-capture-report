@@ -5,7 +5,6 @@ from contextlib import ExitStack, contextmanager, suppress
 from functools import partial
 import os
 import re
-import subprocess
 import sys
 
 try:
@@ -148,24 +147,21 @@ def launch_browser(chromium, timeout, choice="auto"):
             if choice != "auto":
                 raise CaptureError(f"{name} 설치 경로를 찾지 못했습니다. 브라우저를 설치하거나 --browser auto로 실행하세요.") from None
         else:
-            print(console_text(f"설치된 {name} 사용", f"Using installed {name}"), flush=True)
+            print(console_text(f"설치된 {name} {browser.version} 사용", f"Using installed {name} {browser.version}"), flush=True)
             return browser
 
+    executable = os.environ.get("ABLESTACK_CAPTURE_BROWSER")
+    if not executable:
+        raise CaptureError("검증된 캡처용 Chromium을 찾지 못했습니다. CaptureReport에서 다시 실행하세요.")
     try:
-        browser = chromium.launch(**options)
-    except Error as exc:
-        if "Executable doesn't exist at" not in exc.message:
-            raise CaptureError("캡처용 Chromium을 시작하지 못했습니다. 실행 권한과 보안 정책을 확인합니다.") from None
-        if os.environ.get("ABLESTACK_OFFLINE") == "true":
-            raise CaptureError("EXE에 포함된 Chromium의 설치 경로를 찾지 못했습니다.") from None
-        print(console_text("캡처용 Chromium 다운로드 중", "Downloading the Chromium capture browser"), flush=True)
-        try:
-            subprocess.run([sys.executable, "-X", "utf8", "-B", "-m", "playwright",
-                            "install", "chromium", "--only-shell"], check=True)
-            browser = chromium.launch(**options)
-        except (Error, OSError, subprocess.CalledProcessError):
-            raise CaptureError("Chromium 다운로드 또는 실행에 실패했습니다. 인터넷 연결과 프록시 설정을 확인한 뒤 다시 실행합니다.") from None
-    print(console_text("캡처용 Chromium 사용", "Using the Chromium capture browser"), flush=True)
+        browser = chromium.launch(executable_path=executable, **options)
+    except Error:
+        raise CaptureError("캡처용 Chromium을 시작하지 못했습니다. 실행 권한과 보안 정책을 확인합니다.") from None
+    if browser.version != os.environ.get("ABLESTACK_CAPTURE_BROWSER_VERSION"):
+        with suppress(Error):
+            browser.close()
+        raise CaptureError("실제로 시작한 Chromium 버전이 다릅니다. CaptureReport를 다시 설치합니다.")
+    print(console_text(f"캡처용 Chromium {browser.version} 사용", f"Using capture Chromium {browser.version}"), flush=True)
     return browser
 
 

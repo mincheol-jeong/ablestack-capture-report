@@ -97,8 +97,11 @@ def run_test():
         # A file left by an older version must not take over the interactive setup.
         original = b"legacy configuration ignored"
         config_path.write_bytes(original)
+        europa = os.geteuid() == 0
+        cube, glue, mold, wall = (19090, 18443, 18443, 18081) if europa else (9090, 8443, 8080, 8081)
         responses = [
-            (deployment, "1"), ("Project name [ABLESTACK]", "Rocky HCI"),
+            (deployment, "1"), ("ABLESTACK version (1 Europa / 2 Diplo)", "1" if europa else "2"),
+            ("Project name [ABLESTACK]", "Rocky HCI"),
             ("Operator", "Operator"), ("Number of hosts", "2"),
             ("Allow untrusted HTTPS certificates from site equipment? (y/n) [y]", ""),
             ("Use the same account for all Cube hosts? (y/n) [y]", "n"),
@@ -107,16 +110,20 @@ def run_test():
             name = f"ablecube{index}"
             responses.extend([
                 (f"Cube {index} name [{name}]", ""), (f"{name} IP", "127.0.0.1"),
-                (f"{name} port [19090]", "" if index == 1 else str(port)), (f"{name} username", name),
+                (f"{name} port [{cube}]", "" if index == 1 else str(port)), (f"{name} username", name),
                 (f"{name} password (hidden)", password),
             ])
         responses.extend([
             ("Master host number [1]", "2"),
-            ("Glue IP", "127.0.0.1"), ("Glue port [18443]", ""),
+            ("Glue IP", "127.0.0.1"), (f"Glue port [{glue}]", ""),
             ("Glue username", "glue"), ("Glue password (hidden)", password),
-            ("Mold IP", "127.0.0.1"), ("Mold port [18080]", ""),
+        ])
+        if not europa:
+            responses.append(("Mold protocol (http / https) [http]", ""))
+        responses.extend([
+            ("Mold IP", "127.0.0.1"), (f"Mold port [{mold}]", ""),
             ("Mold username", "mold"), ("Mold password (hidden)", password),
-            ("Wall port [18081]", ""), ("Wall username", "wall"), ("Wall password (hidden)", password),
+            (f"Wall port [{wall}]", ""), ("Wall username", "wall"), ("Wall password (hidden)", password),
         ])
         logs = run_wizard(folder, responses, 1)
         assert password not in logs
@@ -126,9 +133,10 @@ def run_test():
         assert all(password not in text and token not in text for text in results)
         saved = next(result for text in results if (result := json.loads(text))["project"] == "Rocky HCI")
         assert saved["deployment_type"] == "HCI" and saved["operator"] == "Operator"
+        mold_scheme = "https" if europa else "http"
         expected_endpoints = {
-            f"https://127.0.0.1:{port}", "https://127.0.0.1:19090", "https://127.0.0.1:18443",
-            "http://127.0.0.1:18080", "https://127.0.0.1:18081",
+            f"https://127.0.0.1:{port}", f"https://127.0.0.1:{cube}", f"https://127.0.0.1:{glue}",
+            f"{mold_scheme}://127.0.0.1:{mold}", f"https://127.0.0.1:{wall}",
         }
         assert {target["endpoint"] for target in saved["targets"]} == expected_endpoints
         ccvm = next(row for row in saved["targets"] if row.get("screen") == "CCVM 터미널")

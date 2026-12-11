@@ -187,7 +187,7 @@ func run(input *bufio.Reader) (int, error) {
 	if err != nil {
 		return 2, err
 	}
-	runtime, err := prepareRuntime(cache, packages.Runtime, files, bundle)
+	runtime, err := prepareRuntime(cache, packages, bundle)
 	if err != nil {
 		return 2, err
 	}
@@ -195,17 +195,19 @@ func run(input *bufio.Reader) (int, error) {
 	if err != nil {
 		return 2, err
 	}
-	browsers := filepath.Join(cache, "browsers")
-	if offline && execution.Browser == "auto" && (!*check || *install) {
-		browsers, err = prepareOfflineBrowsers(cache, packages.Browser, bundle)
+	captureBrowser := ""
+	if execution.Browser == "auto" && (!*check || *install) {
+		browsers, err := prepareBrowsers(cache, packages, bundle)
 		if err != nil {
 			return 2, err
 		}
+		captureBrowser = filepath.Join(browsers, "chromium", "chrome-headless-shell-win64", "chrome-headless-shell.exe")
 	}
 	command := exec.Command(filepath.Join(runtime, "python.exe"),
 		append([]string{"-X", "utf8", "-B", "-c", runPackagedScript, filepath.Join(app, "windows_capture.py")}, args...)...)
 	command.Dir = runtime
-	command.Env = append(os.Environ(), "PLAYWRIGHT_BROWSERS_PATH="+browsers, "ABLESTACK_OFFLINE="+strconv.FormatBool(offline),
+	command.Env = append(os.Environ(), "ABLESTACK_CAPTURE_BROWSER="+captureBrowser,
+		"ABLESTACK_CAPTURE_BROWSER_VERSION="+packages.BrowserVersion,
 		"ABLESTACK_PREFER_EDGE="+strconv.FormatBool(version == "10"),
 		consoleLanguageEnv+"="+consoleLanguage(),
 		"DEBUG=", "PWDEBUG=", "PLAYWRIGHT_NODEJS_PATH=")

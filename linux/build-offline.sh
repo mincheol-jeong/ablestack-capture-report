@@ -28,7 +28,7 @@ trap 'rm -rf -- "$work"' EXIT
 
 bundle=$work/bundle
 rpmbuild_dir=$work/rpmbuild
-install -d "$bundle"/{app,keys,rpms} "$rpmbuild_dir/SOURCES" "$output_dir"
+install -d "$bundle"/{app,browser,keys,rpms} "$rpmbuild_dir/SOURCES" "$output_dir"
 cp -- browser.py capture_pages.py capture_report.py config.py console_text.py report.py word_report.py \
     layout.docx layout.pptx hci.example.json vm.example.json standalone.example.json "$bundle/app/"
 install -m 0755 linux/CaptureReport.sh "$bundle/CaptureReport.sh"
@@ -37,19 +37,40 @@ printf '%s\n' "$target" > "$bundle/rocky-target"
 cat > "$bundle/packages.txt" <<'EOF'
 python3
 /usr/bin/curl
-chromium
-chromedriver
 google-noto-sans-cjk-ttc-fonts
+alsa-lib
+cups-libs
+gtk3
+libXcomposite
+libXdamage
+libXrandr
+libxkbcommon
+mesa-libgbm
+nss
 EOF
 mapfile -t packages < "$bundle/packages.txt"
 
-build_dependencies=(createrepo_c epel-release golang rpm-build)
+build_dependencies=(createrepo_c epel-release golang rpm-build unzip)
 if [[ -n "$source_rpm" ]]; then
     build_dependencies+=(cpio)
 fi
 dnf -y --noplugins --disablerepo='*' --enablerepo=baseos,appstream,extras \
     install "${build_dependencies[@]}"
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o "$bundle/launcher" .
+
+browser_version=159.0.8154.59
+browser_url="https://storage.googleapis.com/chrome-for-testing-public/$browser_version/linux64"
+fetch_browser() {
+    local package=$1 digest=$2
+    curl --fail --location --retry 3 --proto '=https' --proto-redir '=https' \
+        --output "$work/$package.zip" "$browser_url/$package.zip"
+    printf '%s  %s\n' "$digest" "$work/$package.zip" | sha256sum --check
+    unzip -q "$work/$package.zip" -d "$bundle/browser"
+    chmod 0755 "$bundle/browser/$package/${package%-linux64}"
+}
+fetch_browser chrome-headless-shell-linux64 175781202ddace36fc99c5f7ea3d610bb43a6e0bebe318ac61fd4480b0d3f693
+fetch_browser chromedriver-linux64 2c0b1f0fb3d0cbbdbb53616616c28826126e50edf83ef6f52f2688278f8c5c17
+printf '%s\n' "$browser_version" > "$bundle/browser/version"
 
 # An empty RPM database includes dependencies that happen to be present on the build host.
 download_packages() {
@@ -97,6 +118,7 @@ if [[ -n "$source_rpm" ]]; then
         exit 1
     fi
     cp -- "$work/previous/$previous_app/rpms/"*.rpm "$bundle/rpms/"
+    rm -f -- "$bundle/rpms/"{chromium,chromedriver}-*.rpm
 elif [[ "$target" == 9.8 ]]; then
     vault=https://download.rockylinux.org/vault/rocky/9.8
     # Keep dependencies from the original 9.8 media and the final 9.8 update snapshot.

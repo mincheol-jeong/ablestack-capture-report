@@ -10,6 +10,7 @@ import subprocess
 import sys
 import time
 from contextlib import contextmanager, suppress
+from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.parse import parse_qs, urlsplit
 from uuid import uuid4
@@ -675,10 +676,13 @@ def check_origin(actual, expected):
 
 
 class Driver:
-    def __init__(self, base, timeout):
+    def __init__(self, base, timeout, browser_binary=None, browser_version=None):
         self.base = base
         self.timeout = timeout
         self.session = ""
+        self.browser_binary = browser_binary
+        self.browser_version = browser_version
+        self.version_reported = False
 
     def request(self, method, path, body=None):
         args = ["curl", "--disable", "--silent", "--show-error", "--noproxy", "*",
@@ -720,7 +724,7 @@ class Driver:
                             "--force-device-scale-factor=1", "--disable-dev-shm-usage"],
                    "prefs": {"intl.accept_languages": "ko-KR,ko,en", "credentials_enable_service": False,
                              "profile.password_manager_enabled": False}}
-        binary = os.environ.get("CHROME_BIN") or next((shutil.which(name) for name in
+        binary = self.browser_binary or os.environ.get("CHROME_BIN") or next((shutil.which(name) for name in
                   ("chromium-browser", "chromium", "google-chrome-stable", "google-chrome") if shutil.which(name)), None)
         if binary:
             options["binary"] = os.path.abspath(binary)
@@ -735,6 +739,13 @@ class Driver:
             if not isinstance(info, dict) or not info.get("sessionId"):
                 raise DriverError("ChromeDriver 세션 응답 형식 오류")
             self.session = info["sessionId"]
+            if self.browser_version is not None:
+                version = info.get("capabilities", {}).get("browserVersion")
+                if version != self.browser_version:
+                    raise CaptureError("실제로 시작한 Chromium 버전이 다릅니다. CaptureReport RPM을 확인합니다.")
+                if not self.version_reported:
+                    print(f"Chromium {version}", flush=True)
+                    self.version_reported = True
             yield
         finally:
             if self.session:
@@ -847,37 +858,57 @@ def local_driver_permissions():
 
 @contextmanager
 def local_driver(timeout):
-    binary = shutil.which(os.environ.get("CHROMEDRIVER", "chromedriver"))
+    app = Path(__file__).resolve().parent
+    expected = browser_binary = None
+    if (app / "rocky-target").is_file():
+        bundle = app / "browser"
+        expected = (bundle / "version").read_text(encoding="ascii").strip()
+        browser_binary = bundle / "chrome-headless-shell-linux64" / "chrome-headless-shell"
+        binary = bundle / "chromedriver-linux64" / "chromedriver"
+    else:
+        binary = shutil.which(os.environ.get("CHROMEDRIVER", "chromedriver"))
     if not shutil.which("curl") or not binary:
         raise CaptureError("관리 PC에 curl과 ChromeDriver를 설치하거나 CHROMEDRIVER 경로를 지정합니다.")
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
     prefix = "/capture-" + uuid4().hex
-    driver = Driver(f"http://127.0.0.1:{port}{prefix}", timeout)
+    driver = Driver(f"http://127.0.0.1:{port}{prefix}", timeout, browser_binary, expected)
     command = [os.path.abspath(binary), f"--port={port}", f"--url-base={prefix}"]
-    with (
-        local_driver_permissions() as permissions,
-        subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **permissions) as process,
-    ):
-        try:
-            end = time.monotonic() + 12
-            while time.monotonic() < end and process.poll() is None:
-                try:
-                    if driver.request("GET", "/status").get("ready"):
-                        break
-                except DriverError:
-                    pass
-                time.sleep(0.15)
-            else:
-                raise CaptureError("로컬 ChromeDriver 시작에 실패했습니다. 실행 파일과 버전을 확인합니다.")
-            yield driver
-        finally:
-            process.terminate()
+    with local_driver_permissions() as permissions:
+        if expected is not None:
             try:
-                process.wait(timeout=4)
-            except subprocess.TimeoutExpired:
-                process.kill()
+                version = subprocess.run([binary, "--version"], capture_output=True, text=True,
+                                         timeout=10, check=True, **permissions).stdout
+                found = re.search(r"\b\d+\.\d+\.\d+\.\d+\b", version)
+            except (OSError, subprocess.SubprocessError, UnicodeError):
+                found = None
+            if found is None or found[0] != expected:
+                raise CaptureError("내장 ChromeDriver 버전을 확인할 수 없습니다. RPM 설치를 확인합니다.")
+            print(f"ChromeDriver {expected}", flush=True)
+        with subprocess.Popen(command, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **permissions) as process:
+            yield from driver_process(driver, process)
+
+
+def driver_process(driver, process):
+    try:
+        end = time.monotonic() + 12
+        while time.monotonic() < end and process.poll() is None:
+            try:
+                if driver.request("GET", "/status").get("ready"):
+                    break
+            except DriverError:
+                pass
+            time.sleep(0.15)
+        else:
+            raise CaptureError("로컬 ChromeDriver 시작에 실패했습니다. 실행 파일과 버전을 확인합니다.")
+        yield driver
+    finally:
+        process.terminate()
+        try:
+            process.wait(timeout=4)
+        except subprocess.TimeoutExpired:
+            process.kill()
 
 
 def wait_for(check, timeout, failure):

@@ -3,9 +3,12 @@
 %global debug_package %{nil}
 %global _build_id_links none
 %global _binary_payload w3.zstdio
+%global __requires_exclude_from ^%{appdir}/browser/.*$
+%global __provides_exclude_from ^%{appdir}/browser/.*$
+%global __strip /usr/bin/true
 
 Name:           ablestack-capture-report
-Version:        1.4.6
+Version:        1.4.7
 Release:        1%{?dist}
 Summary:        ABLESTACK capture reports for offline Rocky Linux 9 systems
 License:        LicenseRef-CaptureReport AND LicenseRef-Bundled-RPMs
@@ -28,7 +31,8 @@ Requires(pre):  /usr/bin/getent
 Installs the ABLESTACK capture report launcher and a signed-package RPM
 repository on disk. CaptureReport.sh prepares the capture dependencies
 from that repository on its first run and then starts the report tool.
-Bundled RPM licenses are listed in rpm-manifest.tsv.
+Bundled RPM licenses are listed in rpm-manifest.tsv. Chrome for Testing's
+headless shell and ChromeDriver are installed in the CaptureReport directory.
 
 %prep
 %setup -q -c
@@ -36,7 +40,7 @@ Bundled RPM licenses are listed in rpm-manifest.tsv.
 %install
 install -d %{buildroot}%{appdir} %{buildroot}%{_bindir}
 cp -a app/. %{buildroot}%{appdir}/
-cp -a keys rpms %{buildroot}%{appdir}/
+cp -a browser keys rpms %{buildroot}%{appdir}/
 %if 0%{?capture_rocky98}
 cp -a dnf-plugins %{buildroot}%{appdir}/
 %endif

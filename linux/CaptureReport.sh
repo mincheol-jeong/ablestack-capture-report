@@ -17,6 +17,11 @@ fi
 
 echo '캡처에 필요한 패키지 설치 여부를 확인하고 있습니다.'
 target=$(<"$app/rocky-target")
+system_browser=$("$package_query" -q --qf '%{NAME} %{VERSION}-%{RELEASE}\n' chromium chromedriver 2>/dev/null || true)
+if [[ -n "$system_browser" ]]; then
+    printf '시스템 브라우저 패키지 확인\n%s\n' "$system_browser"
+fi
+printf '이 보고서는 내장 Chromium·ChromeDriver %s를 사용합니다.\n' "$(<"$app/browser/version")"
 mapfile -t packages < "$app/packages.txt"
 missing=()
 for package in "${packages[@]}"; do

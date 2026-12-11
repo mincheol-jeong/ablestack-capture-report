@@ -142,7 +142,7 @@ jobs:
           fi
           docker exec "$container" \
             "$ablestack_dir/CaptureReport.sh" "$app_dir/hci.example.json" --check
-          docker exec "$container" "$query" -q python3 chromium chromedriver google-noto-sans-cjk-ttc-fonts
+          docker exec "$container" "$query" -q python3 google-noto-sans-cjk-ttc-fonts
           if [[ "$ROCKY_TARGET" == 9.8 ]]; then
             rpm_list > "$RUNNER_TEMP/after.rpms"
             LC_ALL=C comm -23 "$RUNNER_TEMP/before.rpms" "$RUNNER_TEMP/after.rpms" > "$RUNNER_TEMP/changed.rpms"
@@ -162,16 +162,17 @@ jobs:
           docker exec -i --user reporttest --env HOME=/home/reporttest "$container" bash -s -- "$app_dir" <<'TEST'
           set -euo pipefail
           app_dir=$1
-          browser=$(command -v chromium-browser || command -v chromium)
-          "$browser" --version
-          chromedriver --version
+          browser="$app_dir/browser/chrome-headless-shell-linux64/chrome-headless-shell"
+          driver="$app_dir/browser/chromedriver-linux64/chromedriver"
+          "$driver" --version
           if ! timeout 20 "$browser" --headless --disable-dev-shm-usage \
               --user-data-dir="$HOME/chromium-smoke" --dump-dom about:blank \
               > "$HOME/chromium.html" 2> "$HOME/chromium.log"; then
             cat "$HOME/chromium.log" >&2
             exit 1
           fi
-          python3 "$app_dir/selftest.py" --case hci-dashboards --out "$HOME/report-test"
+          CHROME_BIN=/nonexistent CHROMEDRIVER=/nonexistent \
+            python3 "$app_dir/selftest.py" --case hci-dashboards --out "$HOME/report-test"
           python3 "$app_dir/test-wizard.py"
           TEST
           if [[ "$ABLESTACK_COMMANDS" == true ]]; then

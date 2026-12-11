@@ -4,12 +4,15 @@ import (
 	"archive/zip"
 	"crypto/sha256"
 	"embed"
+	"encoding/hex"
 	"fmt"
 	"io"
+	"io/fs"
 	"net/http"
 	"os"
 	"path"
 	"path/filepath"
+	"sort"
 	"strings"
 	"time"
 )
@@ -35,8 +38,11 @@ type runtimePackage struct {
 }
 
 type windowsPackages struct {
-	Runtime []runtimePackage `json:"runtime"`
-	Browser []runtimePackage `json:"browser"`
+	Runtime          []runtimePackage `json:"runtime"`
+	Browser          []runtimePackage `json:"browser"`
+	RuntimeCacheHash string           `json:"runtime_cache_sha256"`
+	BrowserCacheHash string           `json:"browser_cache_sha256"`
+	BrowserVersion   string           `json:"browser_version"`
 }
 
 type offlineBundle struct {
@@ -100,26 +106,32 @@ func applicationFiles() ([]string, error) {
 	return names, nil
 }
 
-func applicationKey(seed string, files []string, readFile func(string) ([]byte, error)) (string, error) {
+// Cache digests are pinned in the EXE. Include names as well as contents so an
+// unexpected DLL, Python module, or browser component invalidates the cache.
+func fileDigestRecord(name string, digest []byte) string {
+	return fmt.Sprintf("%x  %s\n", digest, name)
+}
+
+func cacheDigest(records []string) string {
+	sort.Strings(records)
 	digest := sha256.New()
-	io.WriteString(digest, seed)
-	for _, file := range files {
-		data, err := readFile(file)
-		if err != nil {
-			return "", err
-		}
-		io.WriteString(digest, file)
-		digest.Write(data)
+	for _, record := range records {
+		io.WriteString(digest, record)
 	}
-	return fmt.Sprintf("%x", digest.Sum(nil)[:10]), nil
+	return fmt.Sprintf("%x", digest.Sum(nil))
 }
 
 func prepareApplication(cache string, files []string) (string, error) {
-	key, err := applicationKey("", files, application.ReadFile)
-	if err != nil {
-		return "", err
+	records := make([]string, 0, len(files))
+	for _, file := range files {
+		data, err := application.ReadFile(file)
+		if err != nil {
+			return "", err
+		}
+		digest := sha256.Sum256(data)
+		records = append(records, fileDigestRecord(file, digest[:]))
 	}
-	return prepareCacheDirectory(cache, "app-"+key, files, func(staging string) error {
+	return prepareCacheDirectory(cache, "app", cacheDigest(records), func(staging string) error {
 		for _, file := range files {
 			data, err := application.ReadFile(file)
 			if err != nil {
@@ -133,76 +145,9 @@ func prepareApplication(cache string, files []string) (string, error) {
 	})
 }
 
-func packageFiles(packages []runtimePackage) []string {
-	var files []string
-	for _, pkg := range packages {
-		for _, file := range pkg.RequiredFiles {
-			files = append(files, filepath.Join(filepath.FromSlash(pkg.Directory), filepath.FromSlash(file)))
-		}
-	}
-	return files
-}
-
-func legacyRuntime(cache, seed string, applicationFiles, required []string) (string, error) {
-	entries, err := os.ReadDir(cache)
-	if os.IsNotExist(err) {
-		return "", nil
-	}
-	if err != nil {
-		return "", err
-	}
-	// Older EXEs included the app files in the digest, before console_text.py was added.
-	legacyFiles := make([]string, 0, len(applicationFiles))
-	for _, file := range applicationFiles {
-		if file != "console_text.py" {
-			legacyFiles = append(legacyFiles, file)
-		}
-	}
-	for _, entry := range entries {
-		name := entry.Name()
-		if !entry.IsDir() || !strings.HasPrefix(name, "runtime-") || len(name) != len("runtime-")+20 {
-			continue
-		}
-		directory := filepath.Join(cache, name)
-		if ready, err := cacheFilesReady(directory, required); err != nil || !ready {
-			continue
-		}
-		key, err := applicationKey(seed, legacyFiles, func(file string) ([]byte, error) {
-			return os.ReadFile(filepath.Join(directory, file))
-		})
-		if err == nil && name == "runtime-"+key {
-			return directory, nil
-		}
-	}
-	return "", nil
-}
-
-func prepareRuntime(cache string, packages []runtimePackage, appFiles []string, bundle *offlineBundle) (string, error) {
-	fmt.Println(consoleText("Python·Playwright·greenlet 패키지 설치 여부 확인 중", "Checking for installed Python, Playwright, and greenlet packages"))
-	var seed strings.Builder
-	seed.WriteString(pythonPathConfig)
-	for _, pkg := range packages {
-		seed.WriteString(pkg.Checksum)
-	}
-	digest := sha256.Sum256([]byte(seed.String()))
-	name := fmt.Sprintf("runtime-packages-%x", digest[:10])
-	required := append(packageFiles(packages), "python314._pth")
-	readyFiles := append([]string{installedMarker}, required...)
-	directory, err := findPreparedCache(cache, name, readyFiles)
-	if err != nil {
-		return "", err
-	}
-	if directory == "" {
-		directory, err = legacyRuntime(cache, seed.String(), appFiles, required)
-		if err != nil {
-			return "", err
-		}
-	}
-	if directory != "" {
-		fmt.Println(consoleText("Python·Playwright·greenlet 설치 확인 완료. 설치를 건너뜁니다.", "Python, Playwright, and greenlet are already installed. Skipping installation."))
-		return directory, nil
-	}
-	return preparePackageDirectory(cache, name, readyFiles, packages, bundle, func(staging string) error {
+func prepareRuntime(cache string, packages windowsPackages, bundle *offlineBundle) (string, error) {
+	fmt.Println(consoleText("Python·Playwright·greenlet 캐시 무결성 확인 중", "Checking Python, Playwright, and greenlet cache integrity"))
+	return preparePackageDirectory(cache, "runtime", packages.RuntimeCacheHash, packages.Runtime, bundle, func(staging string) error {
 		if err := os.WriteFile(filepath.Join(staging, "python314._pth"), []byte(pythonPathConfig), 0600); err != nil {
 			return err
 		}
@@ -210,37 +155,20 @@ func prepareRuntime(cache string, packages []runtimePackage, appFiles []string, 
 	})
 }
 
-func prepareOfflineBrowsers(cache string, packages []runtimePackage, bundle *offlineBundle) (string, error) {
-	fmt.Println(consoleText("캡처용 Chromium 패키지 설치 여부 확인 중", "Checking for the installed Chromium capture package"))
-	digest := sha256.New()
-	readyFiles := append(packageFiles(packages), installedMarker)
-	for _, pkg := range packages {
-		io.WriteString(digest, pkg.Checksum)
-		io.WriteString(digest, pkg.Directory)
-		readyFiles = append(readyFiles, filepath.Join(filepath.FromSlash(pkg.Directory), installedMarker))
-	}
-	name := fmt.Sprintf("offline-browsers-%x", digest.Sum(nil)[:10])
-	directory, err := findPreparedCache(cache, name, readyFiles)
-	if err != nil {
-		return "", err
-	}
-	if directory != "" {
-		fmt.Println(consoleText("캡처용 Chromium 패키지 설치 확인 완료. 설치를 건너뜁니다.", "Chromium capture package is already installed. Skipping installation."))
-		return directory, nil
-	}
-	return preparePackageDirectory(cache, name, readyFiles, packages, bundle,
-		func(staging string) error {
-			for _, pkg := range packages {
-				if err := writeNewFile(filepath.Join(staging, filepath.FromSlash(pkg.Directory), installedMarker), nil); err != nil {
-					return err
-				}
+func prepareBrowsers(cache string, packages windowsPackages, bundle *offlineBundle) (string, error) {
+	fmt.Println(consoleText("캡처용 Chromium 캐시 무결성 확인 중", "Checking the Chromium capture cache integrity"))
+	return preparePackageDirectory(cache, "browsers", packages.BrowserCacheHash, packages.Browser, bundle, func(staging string) error {
+		for _, pkg := range packages.Browser {
+			if err := writeNewFile(filepath.Join(staging, filepath.FromSlash(pkg.Directory), installedMarker), nil); err != nil {
+				return err
 			}
-			return writeNewFile(filepath.Join(staging, installedMarker), nil)
-		})
+		}
+		return writeNewFile(filepath.Join(staging, installedMarker), nil)
+	})
 }
 
-func preparePackageDirectory(cache, name string, files []string, packages []runtimePackage, bundle *offlineBundle, finish func(string) error) (string, error) {
-	return prepareCacheDirectory(cache, name, files, func(staging string) error {
+func preparePackageDirectory(cache, name, expected string, packages []runtimePackage, bundle *offlineBundle, finish func(string) error) (string, error) {
+	return prepareCacheDirectory(cache, name, expected, func(staging string) error {
 		client := &http.Client{Timeout: 10 * time.Minute}
 		for _, pkg := range packages {
 			if err := installPackage(client, pkg, staging, bundle); err != nil {
@@ -251,57 +179,62 @@ func preparePackageDirectory(cache, name string, files []string, packages []runt
 	})
 }
 
-func cacheFilesReady(directory string, files []string) (bool, error) {
-	for _, file := range files {
-		info, err := os.Stat(filepath.Join(directory, file))
-		if os.IsNotExist(err) {
-			return false, nil
-		}
+func cacheMatches(directory, expected string) bool {
+	var records []string
+	err := filepath.WalkDir(directory, func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
-			return false, err
+			return err
 		}
-		if !info.Mode().IsRegular() || (info.Size() == 0 && filepath.Base(file) != installedMarker) {
-			return false, nil
+		if entry.IsDir() {
+			return nil
 		}
-	}
-	return true, nil
+		if !entry.Type().IsRegular() {
+			return fs.ErrInvalid
+		}
+		relative, err := filepath.Rel(directory, path)
+		if err != nil {
+			return err
+		}
+		file, err := os.Open(path)
+		if err != nil {
+			return err
+		}
+		digest := sha256.New()
+		_, err = io.Copy(digest, file)
+		closeErr := file.Close()
+		if err != nil {
+			return err
+		}
+		if closeErr != nil {
+			return closeErr
+		}
+		records = append(records, fileDigestRecord(filepath.ToSlash(relative), digest.Sum(nil)))
+		return nil
+	})
+	return err == nil && cacheDigest(records) == expected
 }
 
-func findPreparedCache(cache, name string, files []string) (string, error) {
-	destination := filepath.Join(cache, name)
-	ready, err := cacheFilesReady(destination, files)
-	if err != nil {
-		return "", err
+func prepareCacheDirectory(cache, label, expected string, build func(string) error) (string, error) {
+	checksum, err := hex.DecodeString(expected)
+	if err != nil || len(checksum) != sha256.Size {
+		return "", consoleError("캐시 검증 정보가 올바르지 않습니다", "The cache verification manifest is invalid.")
 	}
-	if ready {
+	name := label + "-" + expected[:20]
+	destination := filepath.Join(cache, name)
+	if cacheMatches(destination, expected) {
 		return destination, nil
 	}
 	entries, err := os.ReadDir(cache)
-	if os.IsNotExist(err) {
-		return "", nil
-	}
-	if err != nil {
+	if err != nil && !os.IsNotExist(err) {
 		return "", err
 	}
 	for _, entry := range entries {
-		if !entry.IsDir() || !strings.HasPrefix(entry.Name(), name+"-repair-") {
-			continue
+		if entry.IsDir() && strings.HasPrefix(entry.Name(), name+"-repair-") {
+			candidate := filepath.Join(cache, entry.Name())
+			if cacheMatches(candidate, expected) {
+				return candidate, nil
+			}
 		}
-		directory := filepath.Join(cache, entry.Name())
-		ready, err := cacheFilesReady(directory, files)
-		if err != nil {
-			return "", err
-		}
-		if ready {
-			return directory, nil
-		}
-	}
-	return "", nil
-}
-
-func prepareCacheDirectory(cache, name string, files []string, build func(string) error) (string, error) {
-	if directory, err := findPreparedCache(cache, name, files); err != nil || directory != "" {
-		return directory, err
 	}
 	if err := os.MkdirAll(cache, 0700); err != nil {
 		return "", err
@@ -314,24 +247,21 @@ func prepareCacheDirectory(cache, name string, files []string, build func(string
 	if err := build(staging); err != nil {
 		return "", err
 	}
-	if ready, err := cacheFilesReady(staging, files); err != nil {
-		return "", err
-	} else if !ready {
-		return "", fmt.Errorf(consoleText("설치한 파일을 확인할 수 없습니다: %s", "Could not verify the installed file: %s"), name)
+	if !cacheMatches(staging, expected) {
+		return "", fmt.Errorf(consoleText("설치한 파일의 무결성을 확인할 수 없습니다: %s", "Installed files failed their integrity check: %s"), label)
 	}
-	destination := filepath.Join(cache, name)
-	if err := os.Rename(staging, destination); err != nil {
-		if existing, checkErr := findPreparedCache(cache, name, files); checkErr != nil || existing != "" {
-			return existing, checkErr
-		}
-		if _, statErr := os.Stat(destination); statErr != nil {
-			return "", err
-		}
-		// Keep the incomplete cache untouched and publish a separate verified installation.
+	// A replacement gets a fresh directory. Another running process may still
+	// hold files from the previous directory open on Windows.
+	if _, err := os.Lstat(destination); err == nil {
 		destination += "-repair-" + strings.TrimPrefix(filepath.Base(staging), "pending-")
-		if err := os.Rename(staging, destination); err != nil {
-			return "", err
+	} else if !os.IsNotExist(err) {
+		return "", err
+	}
+	if err := os.Rename(staging, destination); err != nil {
+		if cacheMatches(destination, expected) {
+			return destination, nil
 		}
+		return "", err
 	}
 	return destination, nil
 }
