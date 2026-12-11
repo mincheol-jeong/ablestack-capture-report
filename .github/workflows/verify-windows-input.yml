@@ -1,0 +1,99 @@
+name: Verify v1.4.8 Windows reports
+on:
+  push:
+    branches: [codex/verify-release-v1.4.8]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: windows-2022
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Build Windows EXE and prepare a test terminal
+        run: |
+          $env:CGO_ENABLED = '0'
+          go build -tags offline -trimpath -ldflags="-s -w" -o launcher.exe .
+          if ($LASTEXITCODE -ne 0) { throw 'Launcher build failed' }
+          py -3 prepare_offline_packages.py --launcher launcher.exe --output CaptureReport.exe
+          if ($LASTEXITCODE -ne 0) { throw 'Packaging failed' }
+          py -3 -m pip install --only-binary=:all: pywinpty
+          if ($LASTEXITCODE -ne 0) { throw 'Windows test terminal setup failed' }
+      - name: Verify interactive input and both report formats
+        run: py -3 verify_windows_input.py
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: capture-report-windows-exe
+          path: CaptureReport.exe
+          compression-level: 0
+          if-no-files-found: error
+  stage:
+    needs: verify
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_SHA: '3fdf358be80ed9e982b80ea494ca41c75be99da6'
+      SOURCE_SHA: '3fdf358be80ed9e982b80ea494ca41c75be99da6'
+      RUN_98: '48685702969'
+      RUN_99: '48685703196'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Wait for both network-isolated Rocky Linux tests
+        run: |
+          set -euo pipefail
+          for id in "$RUN_98" "$RUN_99"; do
+            test "$(gh run view "$id" --json headSha --jq .headSha)" = "$SOURCE_SHA"
+          done
+          gh run watch "$RUN_98" --interval 5 --exit-status &
+          rocky98=$!
+          gh run watch "$RUN_99" --interval 5 --exit-status &
+          rocky99=$!
+          wait "$rocky98"
+          wait "$rocky99"
+      - name: Download and verify the tested packages
+        run: |
+          set -euo pipefail
+          gh run download "$GITHUB_RUN_ID" --name capture-report-windows-exe --dir release &
+          win=$!
+          gh run download "$RUN_98" --name capture-report-rocky9-rpm --dir release &
+          rocky98=$!
+          gh run download "$RUN_99" --name capture-report-rocky9-rpm --dir release &
+          rocky99=$!
+          if ! command -v bsdtar >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends libarchive-tools
+          fi
+          wait "$win"
+          wait "$rocky98"
+          wait "$rocky99"
+          python3 verify_release_windows.py release/CaptureReport.exe
+          for variant in el9_8 el9_9; do
+            rpm="ablestack-capture-report-1.4.8-1.$variant.x86_64.rpm"
+            (cd release && sha256sum -c "$rpm.sha256")
+            listing="$RUNNER_TEMP/files-$variant.txt"
+            bsdtar -tf "release/$rpm" > "$listing"
+            if grep -E '(^|/)(site(\.backup-[^/]+)?\.json|\.site-new-[^/]+)$' "$listing"; then
+              exit 1
+            fi
+            for name in layout.docx layout.pptx word_report.py report.py capture_report.py config.py browser.py console_text.py; do
+              bsdtar -xOf "release/$rpm" "./usr/share/ablestack/capture-report/$name" | cmp "$name" -
+              echo "Verified $variant / $name"
+            done
+          done
+      - name: Stage audited packages on the v1.4.8 draft
+        run: |
+          set -euo pipefail
+          test "$(gh release view v1.4.8 --json isDraft --jq .isDraft)" = true
+          test "$(gh release view v1.4.8 --json targetCommitish --jq .targetCommitish)" = "$RELEASE_SHA"
+          (cd release && sha256sum CaptureReport.exe > CaptureReport.exe.sha256)
+          gh release upload v1.4.8 release/*
+          (cd release && sha256sum *) | tee "$RUNNER_TEMP/tested-digests.txt"
+          gh release view v1.4.8 --json assets --jq '.assets[] | [.name,.size,.digest] | @tsv'
