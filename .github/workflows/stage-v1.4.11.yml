@@ -1,0 +1,60 @@
+name: Stage validated v1.4.11 packages
+
+on:
+  push:
+    branches: [codex/stage-release-v1.4.11]
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  stage:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 24
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: mincheol-jeong/ablestack-capture-report
+      RELEASE_SHA: e4d1a2d07a3286b486665ae5064fac12a7808383
+      WINDOWS_SHA: 0ed81cd1b45c93415fb8949630f83c5d68488381
+    steps:
+      - name: Download the validated build artifacts
+        run: |
+          set -euo pipefail
+          fetch() {
+            local id=$1 expected=$2 artifact=$3
+            gh run watch "$id" --exit-status --interval 10
+            test "$(gh run view "$id" --json headSha,conclusion --jq '[.conclusion,.headSha]|join(" ")')" = "success $expected"
+            gh run download "$id" --name "$artifact" --dir release
+          }
+          mkdir release
+          fetch 48699565818 "$WINDOWS_SHA" capture-report-windows-exe &
+          windows=$!
+          fetch 48699570196 "$RELEASE_SHA" capture-report-rocky9-rpm &
+          rocky98=$!
+          fetch 48699570204 "$RELEASE_SHA" capture-report-rocky9-rpm &
+          rocky99=$!
+          gh release download v1.4.10 --pattern third-party-notices.zip --dir release
+          wait "$windows"
+          wait "$rocky98"
+          wait "$rocky99"
+      - name: Verify checksums and attach the seven release assets
+        run: |
+          set -euo pipefail
+          cd release
+          sha256sum CaptureReport.exe > CaptureReport.exe.sha256
+          sha256sum -c CaptureReport.exe.sha256 \
+            ablestack-capture-report-1.4.11-1.el9_8.x86_64.rpm.sha256 \
+            ablestack-capture-report-1.4.11-1.el9_9.x86_64.rpm.sha256
+          printf '%s  %s\n' 47a0fd44d59397ae8ac963ed8a3c4aba49cf9c71f65cd5b2bc013a9c796d6437 third-party-notices.zip | sha256sum -c
+          test "$(gh release view v1.4.11 --json isDraft,targetCommitish --jq '[.isDraft,.targetCommitish]|join(" ")')" = "true $RELEASE_SHA"
+          files=(
+            CaptureReport.exe CaptureReport.exe.sha256
+            ablestack-capture-report-1.4.11-1.el9_8.x86_64.rpm
+            ablestack-capture-report-1.4.11-1.el9_8.x86_64.rpm.sha256
+            ablestack-capture-report-1.4.11-1.el9_9.x86_64.rpm
+            ablestack-capture-report-1.4.11-1.el9_9.x86_64.rpm.sha256
+            third-party-notices.zip
+          )
+          sha256sum "${files[@]}"
+          gh release upload v1.4.11 "${files[@]}"
