@@ -128,8 +128,9 @@ def write_word_report(folder, project, operator, mode, rows, stamp, devices, evi
                 paragraph(body, name, "Heading2")
                 paragraph(body, f"{purpose} 확인 항목은 {detail}입니다.", keep_next=True)
                 if row.get("kind") == "cockpit" and row.get("screen") in TERMINAL_TOPICS:
-                    paragraph(body, "터미널에서는 uname -r로 커널 버전을 조회하고, aspkg로 "
-                                    "CloudStack과 CA 인증서 패키지의 설치 내역을 조회합니다.", keep_next=True)
+                    paragraph(body, "터미널에서는 uname -r로 커널 버전을, aspkg로 CloudStack과 CA 인증서 "
+                                    "패키지의 설치 내역을, java --version으로 Java 버전을 조회합니다.",
+                              keep_next=True)
                 if success:
                     add_capture(body, image, links, package, folder / row["png"], name, index, next(figures))
                 else:

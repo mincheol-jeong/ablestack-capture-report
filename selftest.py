@@ -64,7 +64,7 @@ input.addEventListener('keydown', event => {
   const token = /'ABLESTACK-' '([a-f0-9]{12})'/.exec(command)?.[1];
   const alias = new URLSearchParams(location.search).get('ssh');
   const validAlias = alias ? command.includes('ConnectTimeout=10 ' + alias + ' ') : !command.includes('ssh -T');
-  const lines = ['$ uname -r', '$ aspkg -qa | grep cloudstack', '$ aspkg -qa | grep ca-certificate'];
+  const lines = ['$ uname -r', '$ aspkg -qa | grep cloudstack', '$ aspkg -qa | grep ca-certificate', '$ java --version'];
   if (!token || !validAlias || !lines.every(line => command.includes(line.slice(2)))) return;
   const drawing = canvas.getContext('2d');
   drawing.fillStyle = 'rgb(19,108,74)';

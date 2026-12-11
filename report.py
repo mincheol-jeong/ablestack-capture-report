@@ -66,7 +66,7 @@ SCREEN_NOTES = {
     },
 }
 TERMINAL_TOPICS = {"터미널": "Cube", "SCVM 터미널": "SCVM", "CCVM 터미널": "CCVM"}
-TERMINAL_DETAIL = "실행 중인 커널 버전, CloudStack 패키지, CA 인증서 패키지"
+TERMINAL_DETAIL = "실행 중인 커널 버전, CloudStack 패키지, CA 인증서 패키지, Java 버전"
 for prefix, uri in (("p", P), ("a", A), ("r", R)):
     ET.register_namespace(prefix, uri)
 
