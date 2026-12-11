@@ -12,7 +12,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
-      - name: Run an authenticated Cockpit on an isolated Rocky system
+      - name: Run a local Cockpit test session on an isolated Rocky system
         run: |
           set -euo pipefail
           rpm="$RUNNER_TEMP/capture-report.rpm"
@@ -22,26 +22,24 @@ jobs:
           container=$(docker run -d --cap-add SYS_ADMIN \
             --security-opt seccomp=unconfined --security-opt apparmor=unconfined \
             -v "$rpm:/installer.rpm:ro" -v "$PWD/cockpit_probe.py:/probe.py:ro" rockylinux:9.9.20261112 sleep infinity)
-          trap 'docker logs --tail 40 "$container"; docker rm -f "$container" >/dev/null' EXIT
+          trap 'docker exec "$container" tail -40 /tmp/cockpit-ws.log || true; docker rm -f "$container" >/dev/null' EXIT
           docker exec -i "$container" bash -s <<'SETUP'
           set -euo pipefail
-          dnf -q -y --setopt=install_weak_deps=False install cockpit-ws cockpit-system passwd dbus-daemon
+          dnf -q -y --setopt=install_weak_deps=False install cockpit-ws cockpit-system dbus-daemon
           rpm -q cockpit-system
           rpm -Uvh /installer.rpm
           app=/usr/share/ablestack/capture-report
           "$app/CaptureReport.sh" "$app/hci.example.json" --check >/tmp/capture-check.log
           useradd --create-home reporttest
-          python3 -c 'import secrets; print(secrets.token_hex(18))' > /run/cockpit-test-pass
-          chown reporttest /run/cockpit-test-pass
-          chmod 0600 /run/cockpit-test-pass
-          printf 'reporttest:%s\n' "$(</run/cockpit-test-pass)" | chpasswd
+          install -d -o reporttest -g reporttest -m 0700 /home/reporttest/runtime
           ln -s /usr/bin/rpm /usr/local/bin/aspkg
           mkdir -p /run/dbus
           dbus-daemon --system --fork
           SETUP
-          docker exec -d "$container" bash -c 'exec /usr/libexec/cockpit-ws --no-tls --address 127.0.0.1 --port 9090 >/tmp/cockpit-ws.log 2>&1'
+          docker exec -d --user reporttest --env HOME=/home/reporttest --env XDG_RUNTIME_DIR=/home/reporttest/runtime \
+            "$container" bash -c 'exec /usr/libexec/cockpit-ws --local-session "$(command -v cockpit-bridge)" --address 127.0.0.1 --port 9090 >/tmp/cockpit-ws.log 2>&1'
           docker exec "$container" bash -c 'curl --retry 5 --retry-connrefused --fail --silent http://127.0.0.1:9090/ >/dev/null || { cat /tmp/cockpit-ws.log; exit 1; }'
-          docker exec --user reporttest --env HOME=/home/reporttest "$container" python3 /probe.py stock
+          docker exec --user reporttest --env HOME=/home/reporttest "$container" python3 /probe.py stock shell-software
           docker exec -i "$container" bash -s <<'GRAPHICS'
           set -euo pipefail
           dnf -q -y --setopt=install_weak_deps=False install mesa-dri-drivers mesa-libEGL mesa-libGL mesa-vulkan-drivers

@@ -4,13 +4,14 @@ import sys
 
 
 sys.path.insert(0, "/usr/share/ablestack/capture-report")
-from browser import CaptureError, authenticate, capture_page, local_driver
+from browser import CaptureError, capture_page, local_driver
 
 
 SETTINGS = {
     "stock": (None, []),
-    "shell-gl": (None, ["--enable-gpu", "--use-angle=gl"]),
-    "shell-vulkan": (None, ["--enable-gpu", "--use-angle=vulkan"]),
+    "shell-software": (None, ["--use-gl=angle", "--use-angle=swiftshader"]),
+    "shell-gl": (None, ["--enable-gpu", "--use-gl=angle", "--use-angle=gl"]),
+    "shell-vulkan": (None, ["--enable-gpu", "--use-angle=vulkan", "--enable-features=Vulkan"]),
     "full-chrome": ("/opt/chrome-linux64/chrome", []),
 }
 APP = "http://127.0.0.1:9090"
@@ -55,8 +56,10 @@ for selection in sys.argv[1:]:
                 driver.command("POST", "/goog/cdp/execute", {
                     "cmd": "Page.addScriptToEvaluateOnNewDocument", "params": {"source": BROWSER_ERROR_PROBE},
                 })
-                authenticate(driver, TARGET, "reporttest", Path("/run/cockpit-test-pass").read_text().strip())
-                print(selection, "authenticated", flush=True)
+                driver.navigate(APP + "/")
+                print(selection, "page WebGL2",
+                      driver.script("return Boolean(document.createElement('canvas').getContext('webgl2'));"),
+                      flush=True)
                 try:
                     screenshots, _ = capture_page(driver, TARGET)
                     print(selection, "capture succeeded", len(screenshots[0]), flush=True)
