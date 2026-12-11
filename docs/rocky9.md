@@ -1,8 +1,8 @@
 # Rocky Linux 9.8·9.9 폐쇄망에서 보고서 만들기
 
-[프로젝트 홈](../README.md) · [v1.4.6 릴리스 노트](https://github.com/mincheol-jeong/ablestack-capture-report/releases/tag/v1.4.6) · [운영·개발 참고서](reference.md)
+[프로젝트 홈](../README.md) · [v1.4.7 릴리스 노트](https://github.com/mincheol-jeong/ablestack-capture-report/releases/tag/v1.4.7) · [운영·개발 참고서](reference.md)
 
-Rocky Linux 9.8·9.9 기반의 **ABLESTACK OS**와 일반 Rocky Linux 9.8·9.9 **x86_64**용 RPM입니다. 보고서 프로그램과 실행용 셸 파일, Python·curl·Chromium·ChromeDriver·한글 글꼴을 준비하는 데 필요한 패키지가 들어 있습니다.
+Rocky Linux 9.8·9.9 기반의 **ABLESTACK OS**와 일반 Rocky Linux 9.8·9.9 **x86_64**용 RPM입니다. 보고서 프로그램, Chrome for Testing의 Chromium Headless Shell과 ChromeDriver `159.0.8154.59`, Python·curl·한글 글꼴 등 실행 의존성이 들어 있습니다.
 
 터미널에서 `cat /etc/rocky-release`와 `uname -m`을 실행하면 Rocky Linux 버전과 CPU 종류를 확인할 수 있습니다.
 
@@ -10,17 +10,17 @@ Rocky Linux 9.8·9.9 기반의 **ABLESTACK OS**와 일반 Rocky Linux 9.8·9.9 *
 
 `cat /etc/rocky-release`에 나온 기반 버전을 보고 아래에서 RPM을 고르세요. 폐쇄망이라면 인터넷이 되는 컴퓨터에서 받아 현장이 허용한 방법으로 옮깁니다.
 
-| 설치 환경 | v1.4.6 RPM | 파일 검증 |
+| 설치 환경 | v1.4.7 RPM | 파일 검증 |
 | --- | --- | --- |
-| **Rocky Linux 9.8 기반** | [`1.4.6-1.el9_8` RPM](https://github.com/mincheol-jeong/ablestack-capture-report/releases/download/v1.4.6/ablestack-capture-report-1.4.6-1.el9_8.x86_64.rpm) | [SHA-256](https://github.com/mincheol-jeong/ablestack-capture-report/releases/download/v1.4.6/ablestack-capture-report-1.4.6-1.el9_8.x86_64.rpm.sha256) |
-| **Rocky Linux 9.9 기반** | [`1.4.6-1.el9_9` RPM](https://github.com/mincheol-jeong/ablestack-capture-report/releases/download/v1.4.6/ablestack-capture-report-1.4.6-1.el9_9.x86_64.rpm) | [SHA-256](https://github.com/mincheol-jeong/ablestack-capture-report/releases/download/v1.4.6/ablestack-capture-report-1.4.6-1.el9_9.x86_64.rpm.sha256) |
+| **Rocky Linux 9.8 기반** | [`1.4.7-1.el9_8` RPM](https://github.com/mincheol-jeong/ablestack-capture-report/releases/download/v1.4.7/ablestack-capture-report-1.4.7-1.el9_8.x86_64.rpm) | [SHA-256](https://github.com/mincheol-jeong/ablestack-capture-report/releases/download/v1.4.7/ablestack-capture-report-1.4.7-1.el9_8.x86_64.rpm.sha256) |
+| **Rocky Linux 9.9 기반** | [`1.4.7-1.el9_9` RPM](https://github.com/mincheol-jeong/ablestack-capture-report/releases/download/v1.4.7/ablestack-capture-report-1.4.7-1.el9_9.x86_64.rpm) | [SHA-256](https://github.com/mincheol-jeong/ablestack-capture-report/releases/download/v1.4.7/ablestack-capture-report-1.4.7-1.el9_9.x86_64.rpm.sha256) |
 
 9.8 전용 RPM은 Rocky Linux 9.8 저장소의 의존성을 담고, 이미 설치된 `glibc`, Python 등의 RPM 버전을 그대로 사용합니다. 누락된 의존성을 채우기 위해 기존 패키지를 교체해야 할 경우 설치를 중단합니다.
 
 RPM과 같은 이름의 `.sha256` 파일도 받았다면 설치 파일을 확인할 수 있습니다. 아래는 9.8 전용 RPM의 예입니다.
 
 ```bash
-sha256sum -c ablestack-capture-report-1.4.6-1.el9_8.x86_64.rpm.sha256
+sha256sum -c ablestack-capture-report-1.4.7-1.el9_8.x86_64.rpm.sha256
 ```
 
 ## 2. RPM 설치하기
@@ -30,13 +30,13 @@ ABLESTACK OS에서는 RPM 파일을 `aspkg`로 설치합니다. 설치 파일이
 ### Rocky Linux 9.8 전용 RPM
 
 ```bash
-sudo aspkg -Uvh ./ablestack-capture-report-1.4.6-1.el9_8.x86_64.rpm
+sudo aspkg -Uvh ./ablestack-capture-report-1.4.7-1.el9_8.x86_64.rpm
 ```
 
 ### Rocky Linux 9.9용 RPM
 
 ```bash
-sudo aspkg -Uvh ./ablestack-capture-report-1.4.6-1.el9_9.x86_64.rpm
+sudo aspkg -Uvh ./ablestack-capture-report-1.4.7-1.el9_9.x86_64.rpm
 ```
 
 일반 Rocky Linux에서는 설치 명령에 `rpm -Uvh`를 사용합니다. 같은 명령으로 기존 버전도 업그레이드할 수 있습니다.
@@ -56,12 +56,14 @@ bash /usr/share/ablestack/CaptureReport.sh
 ```
 
 1. ABLESTACK OS에서는 `aspkg`로 설치 여부를 확인하고, 빠진 패키지는 `aspm`으로 내장 저장소에서 설치합니다. 일반 Rocky Linux는 기본 패키지 명령을 사용합니다. `root`는 바로 설치하고, 일반 사용자는 이때 `sudo` 비밀번호를 입력해야 할 수 있습니다.
-2. 실행할 때마다 **HCI, VM, Standalone** 중 현장 구성을 고릅니다. 작업명, 작업자, 호스트 수, Cube의 IP·포트·계정을 입력합니다. Mold와 Wall 계정도 입력하고, HCI에서는 Glue의 IP·포트·계정을 입력합니다. Wall은 Mold에 입력한 CCVM IP를 사용합니다.
+2. 실행할 때마다 **HCI, VM, Standalone** 중 현장 구성을 고릅니다. 이어서 `1` Europa 또는 `2` Diplo를 고른 뒤 작업명, 작업자, 호스트 수, Cube의 IP·포트·계정을 입력합니다. Mold와 Wall 계정도 입력하고, HCI에서는 Glue의 IP·포트·계정을 입력합니다. Wall은 Mold에 입력한 CCVM IP를 사용합니다.
 3. 입력을 마치면 바로 캡처를 시작합니다. `output/<실행번호>/` 폴더에서 Word 보고서 `report.docx`와 PowerPoint 보고서 `report.pptx`를 확인할 수 있습니다. 보고서 생성에 Word나 PowerPoint 설치는 필요하지 않습니다.
 
-포트 질문에서 Enter를 누르면 Cube `19090`, Glue `18443`, Mold `18080`, Wall `18081`을 사용합니다. 현장 포트가 다르면 해당 번호를 입력하세요.
+포트 질문에서 Enter를 누르면 선택한 버전의 기본 포트를 사용합니다. Europa는 Cube `19090`, Glue·Mold `18443`, Wall `18081`에서 모두 HTTPS를 사용합니다. Diplo는 Cube `9090`, Glue `8443`, Mold `8080`, Wall `8081`을 사용합니다. Diplo의 Mold는 HTTP가 기본이며 HTTPS도 선택할 수 있습니다. 현장 포트가 다르면 번호를 직접 입력하세요.
 
 비밀번호 입력은 화면에 표시되지 않으며, 현장 설정과 비밀번호는 이번 실행에만 사용합니다. `ablestack-capture-report` 명령으로도 같은 입력 화면을 열 수 있습니다.
+
+캡처 시작 시 내장 ChromeDriver 버전과 실제 브라우저 세션의 Chromium 버전을 확인합니다. 기존 시스템 브라우저 패키지가 있으면 버전을 표시하며 CaptureReport는 자체 브라우저를 사용합니다.
 
 `root`로 실행하면 보고서 파일의 소유자는 `root`입니다. ChromeDriver와 Chromium은 RPM이 만든 `ablestack-capture` 시스템 계정으로 실행하며, Chromium의 기본 샌드박스를 사용합니다. 이전 버전의 `site.json`과 `site.backup-*.json`에 비밀번호가 들어 있을 수 있으니 작업 폴더를 확인해 정리하세요.
 

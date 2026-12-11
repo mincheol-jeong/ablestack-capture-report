@@ -1,6 +1,6 @@
 # Windows에서 처음 보고서 만들기
 
-[프로젝트 홈](../README.md) · [v1.4.6 릴리스 노트](https://github.com/mincheol-jeong/ablestack-capture-report/releases/tag/v1.4.6) · [운영·개발 참고서](reference.md)
+[프로젝트 홈](../README.md) · [v1.4.7 릴리스 노트](https://github.com/mincheol-jeong/ablestack-capture-report/releases/tag/v1.4.7) · [운영·개발 참고서](reference.md)
 
 `CaptureReport.exe`를 실행하고 화면의 질문에 답하면 **Word 보고서 `report.docx`**와 **PowerPoint 보고서 `report.pptx`**가 만들어집니다. 보고서를 생성하는 PC에 Word나 PowerPoint를 설치할 필요는 없습니다.
 
@@ -12,18 +12,18 @@
 
 Windows 10·11과 Windows Server 2022에서 실행을 확인했습니다. Windows Server 2019 등 그 밖의 지원 대상 버전에서는 해당 환경에서 실행 테스트가 필요합니다.
 
-| 이름 | 쉽게 말하면 | 기본 포트 |
-| --- | --- | --- |
-| Cube | 각 서버를 관리하는 화면 | `19090` |
-| Mold | 가상머신과 네트워크를 관리하는 화면 | `18080` |
-| Wall | 서버와 가상머신의 상태를 보는 화면 | `18081` |
-| Glue | HCI의 저장 장치를 관리하는 화면 | `18443` |
+| 이름 | 쉽게 말하면 | Europa | Diplo |
+| --- | --- | --- | --- |
+| Cube | 각 서버를 관리하는 화면 | HTTPS `19090` | HTTPS `9090` |
+| Mold | 가상머신과 네트워크를 관리하는 화면 | HTTPS `18443` | HTTP `8080`, HTTPS 선택 가능 |
+| Wall | 서버와 가상머신의 상태를 보는 화면 | HTTPS `18081` | HTTPS `8081` |
+| Glue | HCI의 저장 장치를 관리하는 화면 | HTTPS `18443` | HTTPS `8443` |
 
 IP는 장비의 주소이고, 포트는 같은 주소에서 어느 서비스에 접속할지 고르는 번호입니다. 주소가 `192.0.2.11:19090`이면 IP에는 `192.0.2.11`을, 포트에는 `19090`을 입력합니다. 여기 나온 주소는 문서용 예시입니다.
 
 ## 2. EXE 다운로드하기
 
-1. [v1.4.6 CaptureReport.exe](https://github.com/mincheol-jeong/ablestack-capture-report/releases/download/v1.4.6/CaptureReport.exe)를 받습니다.
+1. [v1.4.7 CaptureReport.exe](https://github.com/mincheol-jeong/ablestack-capture-report/releases/download/v1.4.7/CaptureReport.exe)를 받습니다.
 2. 바탕 화면이나 문서 폴더에 `ABLESTACK-Report` 폴더를 만들고 EXE를 넣습니다. 이미 사용 중이라면 작업 폴더의 EXE를 새 파일로 교체합니다.
 3. **폐쇄망**에서는 인터넷이 되는 PC에서 먼저 받은 뒤, 현장에서 허용하는 방법으로 관리 PC에 옮깁니다. EXE에는 실행에 필요한 패키지가 들어 있습니다.
 
@@ -40,6 +40,7 @@ Get-FileHash .\CaptureReport.exe -Algorithm SHA256
 | 화면에서 물어보는 것 | 입력하는 방법 |
 | --- | --- |
 | 구성 유형 | `1` HCI, `2` VM, `3` Standalone 중 현장 종류를 입력합니다. |
+| ABLESTACK 버전 | 구성 유형 바로 다음에 나옵니다. 설치한 ABLESTACK에 맞게 `1` Europa 또는 `2` Diplo를 입력합니다. |
 | 폐쇄망에서 실행할까요? | 인터넷에 연결할 수 없는 현장이면 `y`, 인터넷 연결 방식으로 패키지를 준비하려면 `n`을 입력합니다. |
 | Windows 버전 | 보통 `auto`를 선택합니다. Windows 10 호환성 모드를 직접 고를 땐 `10`, Windows 11 모드는 `11`입니다. Windows Server에서는 `auto`로 시작하세요. |
 | 캡처 브라우저 | `3` 자동부터 사용하세요. `1`은 Chrome, `2`는 Edge입니다. 직접 고르면 해당 브라우저가 PC에 설치되어 있어야 합니다. |
@@ -48,6 +49,7 @@ Get-FileHash .\CaptureReport.exe -Algorithm SHA256
 | 신뢰되지 않는 HTTPS 인증서 | 기본값은 `y`입니다. 설치 현장에서 승인한 장비의 인증서를 허용해야 할 때 사용합니다. 인증서를 검사하려면 `n`을 선택하세요. |
 | Cube 공통 계정 | 모든 Cube가 같은 아이디와 비밀번호를 쓰면 `y`, 서버마다 다르면 `n`입니다. `n`을 선택하면 서버별 계정을 입력합니다. |
 | 마스터 호스트 | 서버가 여러 대면 그중 어떤 서버에서 CCVM에 접속하는지 번호로 선택합니다. 모르면 현장 담당자에게 물어보세요. |
+| Mold 접속 방식 | Diplo에서만 나옵니다. Enter를 누르면 HTTP로 접속합니다. HTTPS를 제공하는 장비에서는 `https`를 입력하고 해당 포트를 확인하세요. |
 | Mold IP와 Wall 포트 | Mold IP에 CCVM 주소를 입력합니다. Wall은 이 IP를 같이 쓰므로 Wall 포트와 로그인 정보만 입력합니다. |
 | Glue IP와 계정 | HCI에서만 나옵니다. 브라우저에서 평소 접속하는 Glue 대시보드 주소의 IP와 로그인 정보를 입력합니다. |
 
@@ -95,7 +97,7 @@ HA(고가용성) 테스트나 네트워크 이중화 테스트 같은 기능 테
 
 | 보이는 문제 | 먼저 확인할 것 |
 | --- | --- |
-| **주소에 연결할 수 없음** | 같은 PC의 브라우저에서 해당 서비스 주소를 열어 봅니다. IP와 포트를 각각 확인합니다. Mold의 기본 주소는 `http://IP:18080/client/`, Wall의 기본 주소는 `https://IP:18081/login`입니다. |
+| **주소에 연결할 수 없음** | 같은 PC의 브라우저에서 해당 서비스 주소를 열어 봅니다. IP와 포트를 각각 확인합니다. 선택한 ABLESTACK 버전과 표의 기본 주소가 맞는지 확인합니다. |
 | **인증서 오류** | 접속하려던 현장 장비와 주소가 맞는지 확인합니다. 승인된 인증서를 쓰는지 담당자에게 문의하세요. |
 | **로그인 실패** | 브라우저에서 같은 아이디와 비밀번호로 로그인해 봅니다. 서비스별 계정이 맞는지 확인합니다. |
 | **Wall이나 목록 화면 로딩 시간 초과** | 브라우저에서 해당 메뉴가 열리고 데이터가 표시되는지 확인합니다. 계속 실패하면 `results.json`의 화면 이름과 오류 문구를 확인합니다. |

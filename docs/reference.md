@@ -1,20 +1,20 @@
 # 운영·개발 참고서
 
-[프로젝트 홈](../README.md) · [Windows 처음 사용하기](quickstart.md) · [Linux 설치 가이드](rocky9.md) · [v1.4.6 릴리스 노트](https://github.com/mincheol-jeong/ablestack-capture-report/releases/tag/v1.4.6)
+[프로젝트 홈](../README.md) · [Windows 처음 사용하기](quickstart.md) · [Linux 설치 가이드](rocky9.md) · [v1.4.7 릴리스 노트](https://github.com/mincheol-jeong/ablestack-capture-report/releases/tag/v1.4.7)
 
 ## Windows EXE 설정과 명령줄
 
 지원 대상은 Windows 10 이상과 Windows Server 2019 이상의 x64 환경입니다. Windows 10·11과 Windows Server 2022에서 실행을 확인했습니다. Windows Server 2019 등 그 밖의 지원 대상 버전은 해당 환경에서 실행 테스트가 필요합니다.
 
-관리 화면에 접속할 수 있는 Windows x64 PC에 `CaptureReport.exe`를 복사합니다. 더블클릭할 때마다 현장 설정 화면이 열립니다. HCI, VM, Standalone 중 하나를 선택하고 폐쇄망 여부, Windows 버전, 캡처용 브라우저를 입력합니다. 호스트 수, Cube별 IP와 포트, 마스터 호스트, Mold IP와 포트, 서비스 계정을 입력합니다. Wall은 Mold에 입력한 CCVM IP를 사용하며 포트와 계정을 입력합니다. Cube 계정을 호스트마다 다르게 쓰면 각 호스트의 이름, IP, 포트, 아이디, 비밀번호를 차례로 입력합니다. HCI에서는 Glue의 IP·포트·계정도 입력합니다. SCVM 접속은 호스트 순서에 따라 정해진 SSH 별칭을 사용합니다.
+관리 화면에 접속할 수 있는 Windows x64 PC에 `CaptureReport.exe`를 복사합니다. 더블클릭할 때마다 현장 설정 화면이 열립니다. HCI, VM, Standalone 중 하나를 고른 직후 `1` Europa 또는 `2` Diplo를 선택합니다. 이어서 폐쇄망 여부, Windows 버전, 캡처용 브라우저를 입력합니다. 호스트 수, Cube별 IP와 포트, 마스터 호스트, Mold IP와 포트, 서비스 계정을 입력합니다. Wall은 Mold에 입력한 CCVM IP를 사용하며 포트와 계정을 입력합니다. Cube 계정을 호스트마다 다르게 쓰면 각 호스트의 이름, IP, 포트, 아이디, 비밀번호를 차례로 입력합니다. HCI에서는 Glue의 IP·포트·계정도 입력합니다. SCVM 접속은 호스트 순서에 따라 정해진 SSH 별칭을 사용합니다.
 
-포트에서 Enter를 누르면 Cube `19090`, Glue `18443`, Mold `18080`, Wall `18081`을 사용합니다. 현장 포트가 다르면 직접 입력합니다. IP는 IPv4 또는 IPv6 주소를 입력합니다.
+포트에서 Enter를 누르면 [선택한 ABLESTACK 버전의 기본 포트](../README.md#기본-접속-포트)를 사용합니다. 현장 포트가 다르면 직접 입력합니다. IP는 IPv4 또는 IPv6 주소를 입력합니다.
 
 새 현장 설정에서 신뢰되지 않는 HTTPS 인증서 허용의 기본값은 `y`입니다. 인증서 검증을 적용하려면 `n`을 입력합니다.
 
 작업명과 작업자는 보고서 첫 페이지에 표시합니다. 입력이 끝나면 바로 캡처를 시작합니다. 입력한 설정과 비밀번호는 표준 입력 파이프로 캡처 프로그램에 전달해 이번 실행에만 사용합니다. DOCX, PPTX, 원본 PNG, 대상별 결과는 EXE 옆 `output/<실행번호>/`에 저장됩니다.
 
-`CaptureReport.exe`에는 Python, Playwright, greenlet, 캡처용 Chromium과 브라우저 지원 파일이 들어 있습니다. 패키지는 실행 파일 끝의 ZIP에 저장되며, 폐쇄망 모드에서 사용자 캐시에 설치할 때 읽습니다. 인터넷 연결 모드는 필요한 패키지를 처음 사용할 때 공식 배포처에서 내려받습니다. 두 모드 모두 패키지의 SHA-256을 확인하고 설치한 파일을 재사용합니다. Windows 10 모드의 자동 브라우저 선택은 Edge, Chrome 순이며 Windows 11 모드는 Chrome, Edge 순입니다. 둘 다 없으면 캡처용 Chromium을 사용합니다. 관리자 권한이나 ChromeDriver는 필요하지 않습니다.
+`CaptureReport.exe`에는 Python, Playwright, greenlet, 캡처용 Chromium과 브라우저 지원 파일이 들어 있습니다. 패키지는 실행 파일 끝의 ZIP에 저장되며, 폐쇄망 모드에서 사용자 캐시에 설치할 때 읽습니다. 인터넷 연결 모드는 필요한 패키지를 처음 사용할 때 공식 배포처에서 내려받습니다. 두 모드 모두 설치용 압축 파일의 SHA-256을 확인합니다. 이후 실행에서도 보관된 프로그램 파일과 패키지의 전체 파일 목록과 SHA-256을 검사하고, 검증에 실패한 캐시는 검증된 원본으로 새로 준비합니다. Windows 10 모드의 자동 브라우저 선택은 Edge, Chrome 순이며 Windows 11 모드는 Chrome, Edge 순입니다. 둘 다 없으면 캡처용 Chromium을 사용합니다. 관리자 권한이나 ChromeDriver는 필요하지 않습니다.
 
 콘솔은 현재 Windows 사용자의 표시 언어가 한국어이면 한국어, 그 외에는 영어로 표시됩니다. 한국어 Windows에서도 영어 콘솔이 필요하면 PowerShell에서 `$env:ABLESTACK_CONSOLE_LANGUAGE = "en"`을 실행한 뒤 EXE를 실행합니다.
 
@@ -35,7 +35,7 @@ PowerShell에서 패키지를 미리 준비하거나, 이번 실행의 입력 �
 .\CaptureReport.exe --out .\output
 ```
 
-캐시는 `%LOCALAPPDATA%\ABLESTACK\CaptureReport`에 있습니다. 먼저 패키지 설치 여부를 확인하며, 같은 버전의 필수 파일이 준비되어 있으면 설치를 건너뜁니다. 캡처 프로그램 파일과 패키지는 별도로 저장하므로 EXE를 업데이트해도 같은 버전의 패키지를 재사용합니다. 인터넷 연결 모드에서는 패키지 준비에 Python 배포 서버, PyPI 파일 서버와 Playwright 브라우저 CDN을 사용합니다.
+캐시는 `%LOCALAPPDATA%\ABLESTACK\CaptureReport`에 있습니다. 같은 버전의 캐시는 전체 파일 검증을 통과하면 재사용합니다. 캡처 프로그램 파일과 패키지는 별도로 저장하므로 EXE를 업데이트해도 같은 버전의 패키지를 재사용합니다. 인터넷 연결 모드에서는 패키지 준비에 Python 배포 서버, PyPI 파일 서버와 Playwright 브라우저 CDN을 사용합니다.
 
 ## 소스에서 Windows EXE 빌드
 
@@ -52,11 +52,11 @@ Rocky Linux 9.8·9.9 기반 x86_64의 폐쇄망 설치에는 [배포용 RPM](roc
 
 ABLESTACK OS에서는 `aspkg -Uvh`로 RPM을 설치합니다. 실행 스크립트는 설치된 패키지를 `aspkg`로 확인하고 누락된 패키지를 `aspm`으로 설치합니다. 명령이 필요하지만 찾을 수 없으면 해당 명령의 이름을 표시하고 중단합니다.
 
-Rocky Linux 9.8 기반은 `1.4.6-1.el9_8` RPM을 사용합니다. 누락된 의존성을 채우기 위해 기존 glibc, Python 등 설치된 패키지의 버전 변경이나 제거가 필요하면 설치를 중단합니다. Rocky Linux 9.9 기반은 `1.4.6-1.el9_9` RPM을 사용합니다.
+Rocky Linux 9.8 기반은 `1.4.7-1.el9_8` RPM을 사용합니다. 누락된 의존성을 채우기 위해 기존 glibc, Python 등 설치된 패키지의 버전 변경이나 제거가 필요하면 설치를 중단합니다. Rocky Linux 9.9 기반은 `1.4.7-1.el9_9` RPM을 사용합니다.
 
 관리 PC에서 대상 주소에 접속할 수 있어야 합니다. Python 3.9 이상, curl, Chromium 또는 Google Chrome, 호환되는 ChromeDriver가 필요합니다. 별도의 pip 패키지나 Microsoft Office는 필요하지 않습니다.
 
-RPM으로 설치한 도구는 `root`와 일반 사용자 모두 실행할 수 있습니다. `root`로 실행하면 보고서는 `root` 권한으로 저장되고, ChromeDriver와 브라우저는 `ablestack-capture` 시스템 계정으로 실행됩니다. 브라우저 실행 파일을 직접 지정할 때는 이 계정도 읽고 실행할 수 있는 경로를 사용하세요.
+RPM으로 설치한 도구는 `root`와 일반 사용자 모두 실행할 수 있습니다. `root`로 실행하면 보고서는 `root` 권한으로 저장되고, ChromeDriver와 브라우저는 `ablestack-capture` 시스템 계정으로 실행됩니다. RPM은 내장 Chromium과 ChromeDriver의 버전을 확인한 다음 캡처합니다.
 
 일반 Rocky Linux에서 소스를 직접 실행할 때 필요한 패키지 설치 예시입니다. 이 방법은 EPEL 저장소에 접속할 수 있는 환경에서 사용합니다.
 
@@ -67,7 +67,7 @@ chromedriver --version
 chromium-browser --version
 ```
 
-폐쇄망에서는 배포용 RPM에 포함된 Chromium과 ChromeDriver를 사용합니다. 별도로 설치한 브라우저와 드라이버를 지정하려면 아래 환경 변수를 사용합니다. 보고서 템플릿은 `Noto Sans CJK KR`을 사용합니다. 한글이 제대로 표시되지 않으면 캡처 PC와 보고서를 열거나 변환하는 PC의 한글 글꼴을 확인합니다.
+RPM 설치본은 배포 파일에 포함된 Chromium과 ChromeDriver를 사용합니다. 소스에서 Python CLI를 직접 실행할 때 브라우저와 드라이버를 지정하려면 아래 환경 변수를 사용합니다. 보고서 템플릿은 `Noto Sans CJK KR`을 사용합니다. 한글이 제대로 표시되지 않으면 캡처 PC와 보고서를 열거나 변환하는 PC의 한글 글꼴을 확인합니다.
 
 ```bash
 export CHROME_BIN=/path/to/chrome
@@ -113,7 +113,7 @@ Windows에서는 `.\CaptureReport.exe --config .\capture-settings.json`으로 �
 - 터미널 캡처는 Cube Cockpit에서 `uname -r`, `aspkg -qa | grep cloudstack`, `aspkg -qa | grep ca-certificate`를 실행하고 세 결과를 한 화면에 담습니다. SCVM·CCVM은 해당 Cube 계정의 SSH 설정을 사용하며, 비밀번호나 호스트 키 확인 입력 없이 접속할 수 있어야 합니다. 패키지 조회에 일치하는 결과가 없으면 터미널에 표시합니다.
 - Wall의 상세 캡처는 `services.wall`의 주소와 포트에서 종합 대시보드, 호스트 종합현황, 가상머신 종합현황을 엽니다. 호스트 IP와 Cube 포트는 `hosts`에서 가져옵니다. CCVM 지표 주소는 Mold의 호스트 주소를 기본으로 사용하며, 별도 IP가 필요하면 최상위 `ccvm_ip`를 입력합니다. 가상머신 종합현황의 기본 경로는 `/d/fec03xz3etj40e/6aa8fea`이며 그룹과 가상머신 모두 `$__all`로 조회합니다. 현장별 대시보드는 `services.wall.dashboards`의 `overview`, `hosts`, `vms`에 `/d/UID/이름`으로 지정할 수 있습니다.
 
-**IP만 입력했을 때의 기본 주소**
+**기존 JSON에서 IP만 지정했을 때의 기본 주소**
 
 | 대상 | 기본 주소 |
 |---|---|
@@ -122,7 +122,7 @@ Windows에서는 `.\CaptureReport.exe --config .\capture-settings.json`으로 �
 | Mold | `http://CCVM-IP:18080/client/` |
 | Wall | `https://CCVM-IP:18081/` (로그인 `/login`) |
 
-Mold의 기본 주소는 HTTP이고 Wall은 HTTPS입니다. 현장 포트가 다르면 `port`를 지정합니다. 스킴이나 경로까지 바꾸려면 전체 `url`을 입력합니다. 사설 CA를 사용하는 경우 관리 PC의 Chromium이 해당 CA를 신뢰하도록 설정합니다. 시험 대상에 한해 `"allow_untrusted_tls": true`로 해당 브라우저 세션의 인증서 검사를 완화할 수 있습니다.
+기존 파일의 기본 주소는 호환성을 위해 위 표를 따릅니다. Mold에 IP를 지정하면서 접속 방식을 바꾸려면 `scheme`에 `http` 또는 `https`를 지정하고, 포트가 다르면 `port`를 입력합니다. 전체 `url`을 직접 지정하는 방식도 사용할 수 있습니다. 사설 CA를 사용하는 경우 관리 PC의 Chromium이 해당 CA를 신뢰하도록 설정합니다. 시험 대상에 한해 `"allow_untrusted_tls": true`로 해당 브라우저 세션의 인증서 검사를 완화할 수 있습니다.
 
 **호스트별 포트, 화면, 계정이 다른 경우**
 
