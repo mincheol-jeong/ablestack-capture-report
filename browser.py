@@ -16,7 +16,7 @@ from urllib.parse import parse_qs, urlsplit
 from uuid import uuid4
 
 from config import origin
-from console_text import print_application_version
+from console_text import console_text, print_application_version
 
 ELEMENT = "element-6066-11e4-a52e-4f735466cecf"
 USER = 'input[autocomplete="username"],input[name="username"],input[name="user"],input#username,input[type="email"],input[type="text"]'
@@ -27,6 +27,12 @@ WALL_WAIT_FAILURES = {
     "content": "Wall 대시보드는 열렸지만 화면에 렌더링된 패널을 찾지 못했습니다.",
 }
 TERMINAL_FONT_SIZE = round(16 * 1.2)  # Cockpit의 기본 글자 크기는 16px이며 설정은 정수 단위입니다.
+SOFTWARE_OPENGL = ("--use-gl=angle", "--use-angle=swiftshader")
+WEBGL2_AVAILABLE = """
+const context = document.createElement('canvas').getContext('webgl2');
+context?.getExtension('WEBGL_lose_context')?.loseContext();
+return !!context;
+"""
 DEFAULTS = {
     "cockpit": {"user": "#login-user-input", "password": "#login-password-input", "submit": "#login-button",
                 # ABLESTACK 메뉴는 초기 안내 문단을 실제 상태 요약으로 바꾼 뒤 캡처합니다.
@@ -704,8 +710,8 @@ function bufferRows(terminal) {
 
 const found = findTerminal(document);
 if (!found) {
-  return inFrame && action === 'ready' && location.pathname.endsWith('/system/terminal.html')
-    ? 'waiting-widget' : null;
+  if (action !== 'ready' || !location.pathname.endsWith('/system/terminal.html')) return null;
+  return document.body?.innerText.includes('WebGL2') ? 'webgl-unavailable' : 'waiting-widget';
 }
 const {terminal, input} = found;
 let rows = bufferRows(terminal);
@@ -761,6 +767,7 @@ class Driver:
         self.browser_binary = browser_binary
         self.browser_version = browser_version
         self.version_reported = False
+        self.cockpit_software_renderer = None
 
     def request(self, method, path, body=None):
         args = ["curl", "--disable", "--silent", "--show-error", "--noproxy", "*",
@@ -796,6 +803,39 @@ class Driver:
     def script(self, source, *args):
         return self.command("POST", "/execute/sync", {"script": source, "args": list(args)})
 
+    def start_session(self, caps):
+        info = self.request("POST", "/session", {"capabilities": {"alwaysMatch": caps}})
+        if not isinstance(info, dict) or not info.get("sessionId"):
+            raise DriverError("ChromeDriver 세션 응답 형식 오류")
+        self.session = info["sessionId"]
+        version = info.get("capabilities", {}).get("browserVersion")
+        if self.browser_version is not None and version != self.browser_version:
+            raise CaptureError("실제로 시작한 Chromium 버전이 다릅니다. CaptureReport RPM을 확인합니다.")
+
+    def close_session(self):
+        if self.session:
+            self.command("DELETE", "")
+            self.session = ""
+
+    def select_cockpit_renderer(self, caps):
+        self.cockpit_software_renderer = False
+        if self.script(WEBGL2_AVAILABLE):
+            return
+        # Cockpit requires WebGL2 to mount xterm. Try Chromium's documented
+        # software OpenGL driver before any site or login page is opened.
+        self.close_session()
+        args = caps["goog:chromeOptions"]["args"]
+        args.extend(SOFTWARE_OPENGL)
+        try:
+            self.start_session(caps)
+            self.cockpit_software_renderer = bool(self.script(WEBGL2_AVAILABLE))
+        except DriverError:
+            pass
+        if not self.cockpit_software_renderer:
+            self.close_session()
+            del args[-len(SOFTWARE_OPENGL):]
+            self.start_session(caps)
+
     @contextmanager
     def page(self, target):
         options = {"args": ["--headless", "--window-size=1920,1080", "--lang=ko-KR",
@@ -806,6 +846,9 @@ class Driver:
                   ("chromium-browser", "chromium", "google-chrome-stable", "google-chrome") if shutil.which(name)), None)
         if binary:
             options["binary"] = os.path.abspath(binary)
+        packaged_cube = self.browser_version is not None and target.get("kind") == "cockpit"
+        if packaged_cube and self.cockpit_software_renderer:
+            options["args"].extend(SOFTWARE_OPENGL)
         default_timeout = self.timeout
         self.timeout = target["timeout_seconds"]
         try:
@@ -813,23 +856,20 @@ class Driver:
                     "acceptInsecureCerts": target.get("allow_untrusted_tls", False),
                     "pageLoadStrategy": "eager", "timeouts": {"pageLoad": self.timeout * 1000,
                                                               "script": self.timeout * 1000}}
-            info = self.request("POST", "/session", {"capabilities": {"alwaysMatch": caps}})
-            if not isinstance(info, dict) or not info.get("sessionId"):
-                raise DriverError("ChromeDriver 세션 응답 형식 오류")
-            self.session = info["sessionId"]
-            if self.browser_version is not None:
-                version = info.get("capabilities", {}).get("browserVersion")
-                if version != self.browser_version:
-                    raise CaptureError("실제로 시작한 Chromium 버전이 다릅니다. CaptureReport RPM을 확인합니다.")
-                if not self.version_reported:
-                    print(f"Chromium {version}", flush=True)
-                    print_application_version()
-                    self.version_reported = True
+            self.start_session(caps)
+            if self.browser_version is not None and not self.version_reported:
+                print(f"Chromium {self.browser_version}", flush=True)
+                print_application_version()
+                self.version_reported = True
+            if packaged_cube and self.cockpit_software_renderer is None:
+                self.select_cockpit_renderer(caps)
+                if self.cockpit_software_renderer:
+                    print(console_text("Cockpit 터미널에 소프트웨어 OpenGL 렌더러를 사용합니다.",
+                                       "Using the software OpenGL renderer for the Cockpit terminal."), flush=True)
             yield
         finally:
-            if self.session:
-                with suppress(DriverError):
-                    self.command("DELETE", "")
+            with suppress(DriverError):
+                self.close_session()
             self.session = ""
             self.timeout = default_timeout
 
@@ -1102,11 +1142,15 @@ def run_terminal(driver, target):
     def ready():
         nonlocal state
         state = terminal("ready")
+        if state == "webgl-unavailable":
+            raise CaptureError(readiness_failure())
         return state == "ready"
 
     def readiness_failure():
         if state == "waiting-route":
             return "Cockpit 터미널 주소를 열지 못했습니다. 로그인 세션과 터미널 메뉴를 확인합니다."
+        if state == "webgl-unavailable":
+            return "Cockpit 터미널에 필요한 WebGL2를 캡처 브라우저에서 초기화하지 못했습니다."
         if state == "waiting-widget":
             return "Cockpit 터미널 페이지는 열렸으나 입력 영역이 렌더링되지 않았습니다."
         if state == "waiting-output":
@@ -1117,6 +1161,8 @@ def run_terminal(driver, target):
         try:
             return wait_for(ready, min(driver.timeout, 5), readiness_failure)
         except CaptureError:
+            if state == "webgl-unavailable":
+                raise
             driver.check_origin(url)
             return False
 
