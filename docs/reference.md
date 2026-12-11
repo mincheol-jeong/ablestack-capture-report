@@ -1,6 +1,6 @@
 # 운영·개발 참고서
 
-[프로젝트 홈](../README.md) · [Windows 처음 사용하기](quickstart.md) · [Linux 설치 가이드](rocky9.md) · [v1.4.7 릴리스 노트](https://github.com/mincheol-jeong/ablestack-capture-report/releases/tag/v1.4.7)
+[프로젝트 홈](../README.md) · [Windows 처음 사용하기](quickstart.md) · [Linux 설치 가이드](rocky9.md) · [v1.4.8 릴리스 노트](https://github.com/mincheol-jeong/ablestack-capture-report/releases/tag/v1.4.8)
 
 ## Windows EXE 설정과 명령줄
 
@@ -52,7 +52,7 @@ Rocky Linux 9.8·9.9 기반 x86_64의 폐쇄망 설치에는 [배포용 RPM](roc
 
 ABLESTACK OS에서는 `aspkg -Uvh`로 RPM을 설치합니다. 실행 스크립트는 설치된 패키지를 `aspkg`로 확인하고 누락된 패키지를 `aspm`으로 설치합니다. 명령이 필요하지만 찾을 수 없으면 해당 명령의 이름을 표시하고 중단합니다.
 
-Rocky Linux 9.8 기반은 `1.4.7-1.el9_8` RPM을 사용합니다. 누락된 의존성을 채우기 위해 기존 glibc, Python 등 설치된 패키지의 버전 변경이나 제거가 필요하면 설치를 중단합니다. Rocky Linux 9.9 기반은 `1.4.7-1.el9_9` RPM을 사용합니다.
+Rocky Linux 9.8 기반은 `1.4.8-1.el9_8` RPM을 사용합니다. 누락된 의존성을 채우기 위해 기존 glibc, Python 등 설치된 패키지의 버전 변경이나 제거가 필요하면 설치를 중단합니다. Rocky Linux 9.9 기반은 `1.4.8-1.el9_9` RPM을 사용합니다.
 
 관리 PC에서 대상 주소에 접속할 수 있어야 합니다. Python 3.9 이상, curl, Chromium 또는 Google Chrome, 호환되는 ChromeDriver가 필요합니다. 별도의 pip 패키지나 Microsoft Office는 필요하지 않습니다.
 
@@ -111,6 +111,7 @@ Windows에서는 `.\CaptureReport.exe --config .\capture-settings.json`으로 �
 - Mold의 물리 네트워크 목록은 Zone 다음에 캡처합니다. 목록에서 확인한 각 물리 네트워크의 트래픽 유형(Guest, Management, Public, Storage) 중 화면에 있는 유형만 엽니다. 상세 제목과 PNG 파일명에는 물리 네트워크 이름과 트래픽 유형이 들어갑니다. 페이지가 나뉘면 페이지 번호와 상단·하단도 기록합니다.
 - `master_host`에 `hosts`에 입력한 마스터 호스트의 `name`을 지정합니다. CCVM은 이 호스트에서 `ssh ccvm`으로 접속해 수집합니다. HCI의 SCVM은 `hosts` 순서대로 첫 번째 호스트에서 `ssh scvm1`, 두 번째에서 `ssh scvm2`, 세 번째에서 `ssh scvm3`처럼 접속합니다. 이전 설정의 `hosts[].scvm_ssh` 값은 무시합니다. `services.glue`에는 활성 Glue 대시보드의 IP나 VIP와 웹 계정 참조를 넣습니다.
 - 터미널 캡처는 Cube Cockpit에서 `uname -r`, `aspkg -qa | grep cloudstack`, `aspkg -qa | grep ca-certificate`를 실행하고 세 결과를 한 화면에 담습니다. SCVM·CCVM은 해당 Cube 계정의 SSH 설정을 사용하며, 비밀번호나 호스트 키 확인 입력 없이 접속할 수 있어야 합니다. 패키지 조회에 일치하는 결과가 없으면 터미널에 표시합니다.
+- Diplo에서는 `/system/terminal` 아래 프레임에 표시된 터미널도 캡처합니다. 오류가 나면 `results.json`에서 입력 영역, 초기 셸 출력, 명령 완료 중 어느 단계에서 멈췄는지 확인할 수 있습니다.
 - Wall의 상세 캡처는 `services.wall`의 주소와 포트에서 종합 대시보드, 호스트 종합현황, 가상머신 종합현황을 엽니다. 호스트 IP와 Cube 포트는 `hosts`에서 가져옵니다. CCVM 지표 주소는 Mold의 호스트 주소를 기본으로 사용하며, 별도 IP가 필요하면 최상위 `ccvm_ip`를 입력합니다. 가상머신 종합현황의 기본 경로는 `/d/fec03xz3etj40e/6aa8fea`이며 그룹과 가상머신 모두 `$__all`로 조회합니다. 현장별 대시보드는 `services.wall.dashboards`의 `overview`, `hosts`, `vms`에 `/d/UID/이름`으로 지정할 수 있습니다.
 
 **기존 JSON에서 IP만 지정했을 때의 기본 주소**

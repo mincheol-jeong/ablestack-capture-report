@@ -172,7 +172,7 @@ jobs:
             exit 1
           fi
           CHROME_BIN=/nonexistent CHROMEDRIVER=/nonexistent \
-            python3 "$app_dir/selftest.py" --case hci-dashboards --out "$HOME/report-test"
+            python3 "$app_dir/selftest.py" --case hci-dashboards --case terminal --out "$HOME/report-test"
           python3 "$app_dir/test-wizard.py"
           TEST
           if [[ "$ABLESTACK_COMMANDS" == true ]]; then

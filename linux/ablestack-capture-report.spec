@@ -8,7 +8,7 @@
 %global __strip /usr/bin/true
 
 Name:           ablestack-capture-report
-Version:        1.4.7
+Version:        1.4.8
 Release:        1%{?dist}
 Summary:        ABLESTACK capture reports for offline Rocky Linux 9 systems
 License:        LicenseRef-CaptureReport AND LicenseRef-Bundled-RPMs

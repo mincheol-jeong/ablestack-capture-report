@@ -33,6 +33,37 @@ STYLE = """body{margin:0;background:#eef4f6;color:#153549;font:23px sans-serif}
 header{padding:28px 5%;background:#163b50;color:white}main{margin:5% 8%;padding:40px;background:white}
 h1{font-size:42px}label{display:block;margin:15px}iframe{position:fixed;inset:0;width:100%;height:100%;border:0}
 #complete{position:fixed;left:0;top:0;width:24px;height:24px;background:rgb(19,108,74)}"""
+TERMINAL_FIXTURE = r"""
+<div id="mount"><div class="xterm" style="height:360px">
+<canvas width="720" height="360"></canvas><textarea class="xterm-helper-textarea"></textarea>
+</div></div>
+<script>
+const mount = document.getElementById('mount'), terminal = mount.firstElementChild;
+const input = terminal.querySelector('textarea'), canvas = terminal.querySelector('canvas');
+let output = ['[test@cube ~]$'], command = '';
+const buffer = { viewportY: 0, getLine: index => index < output.length
+  ? {translateToString: () => output[index]} : undefined };
+const xterm = {element: terminal, rows: 24, buffer: {active: buffer}};
+// Cockpit's older React component stores xterm in state. The canvas has no DOM text rows.
+mount.__reactFiber$selftest = {return: {stateNode: {state: {terminal: xterm}}}};
+input.addEventListener('paste', event => { command = event.clipboardData.getData('text/plain'); });
+input.addEventListener('keydown', event => {
+  if (event.key !== 'Enter') return;
+  const token = /'ABLESTACK-' '([a-f0-9]{12})'/.exec(command)?.[1];
+  const alias = new URLSearchParams(location.search).get('ssh');
+  const validAlias = alias ? command.includes('ConnectTimeout=10 ' + alias + ' ') : !command.includes('ssh -T');
+  const lines = ['$ uname -r', '$ aspkg -qa | grep cloudstack', '$ aspkg -qa | grep ca-certificate'];
+  if (!token || !validAlias || !lines.every(line => command.includes(line.slice(2)))) return;
+  const drawing = canvas.getContext('2d');
+  drawing.fillStyle = 'rgb(19,108,74)';
+  drawing.fillRect(0, 0, canvas.width, canvas.height);
+  drawing.fillStyle = 'white';
+  drawing.font = '20px monospace';
+  lines.forEach((line, index) => drawing.fillText(line, 24, 38 + index * 30));
+  output = [...lines, 'ABLESTACK-' + token + ':0'];
+});
+</script>
+"""
 
 
 def handler_for(password, token):
@@ -56,6 +87,13 @@ def handler_for(password, token):
 
         def do_GET(self):
             parts = urlsplit(self.path)
+            if parts.path in {"/system/terminal", "/terminal/frame"}:
+                child = "/terminal/frame" if parts.path == "/system/terminal" else "/terminal/screen"
+                self.html(f'<iframe src="{child}?{escape(parts.query)}"></iframe>')
+                return
+            if parts.path == "/terminal/screen":
+                self.html(TERMINAL_FIXTURE)
+                return
             route = parts.path.strip("/").split("/")
             if len(route) != 2 or route[0] not in NAMES:
                 self.send_error(404)
@@ -340,8 +378,28 @@ def scenario_config(case, base, secret, token, unreachable):
     return config, [(NAMES[key], reasons.get(key)) for key in keys + services]
 
 
+def verify_terminal_capture(base, playwright):
+    from browser import capture_page, local_driver
+    if playwright:
+        from windows_capture import local_playwright
+        browser_factory = local_playwright
+    else:
+        browser_factory = local_driver
+
+    with browser_factory(8) as driver:
+        for alias in (None, "scvm1", "ccvm"):
+            url = f"{base}/system/terminal?ssh={alias or ''}"
+            target = {"kind": "cockpit", "url": url, "login_url": base, "route": ("path", "/system/terminal"),
+                      "terminal": True, "ssh": alias, "selectors": {}, "settle_seconds": 0.1, "timeout_seconds": 8}
+            with driver.page(target):
+                driver.navigate(base)
+                images, _ = capture_page(driver, target)
+            check(len(images) == 1 and first_pixel(images[0]) == READY_RGB, f"{alias or 'Cube'} 터미널 증빙 누락")
+    print("Cube, SCVM, and CCVM nested canvas terminal capture passed.", flush=True)
+
+
 def main():
-    cases = ["hci", "hci-auth-failure", "vm", "standalone", "hci-dashboards", "hci-errors"]
+    cases = ["hci", "hci-auth-failure", "vm", "standalone", "hci-dashboards", "hci-errors", "terminal"]
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, default=Path("selftest-output"))
     parser.add_argument("--case", choices=cases, action="append", help="지정한 시나리오만 시험합니다.")
@@ -363,6 +421,9 @@ def main():
         unreachable = f"http://127.0.0.1:{unused.getsockname()[1]}/"
         try:
             for case in selected:
+                if case == "terminal":
+                    verify_terminal_capture(base, args.playwright)
+                    continue
                 config, expected = scenario_config(case, base, password, token, unreachable)
                 with_evidence = case == "hci-errors" and source_png is not None
                 if with_evidence:

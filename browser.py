@@ -629,27 +629,84 @@ return Array.from(document.querySelectorAll(arguments[0])).filter(el => el.tagNa
 LOGIN_ERROR = VISIBLE + """
 return !!find(arguments[0], el => visible(el) && !!el.innerText.trim());
 """
-TERMINAL = VISIBLE + """
-try {
-  if (location.origin !== window.top.location.origin) return null;
-} catch (_) {
+TERMINAL = r"""
+const [url, action, value] = arguments;
+const expected = new URL(url);
+if (location.origin !== expected.origin ||
+    location.pathname.replace(/\/$/, '') !== expected.pathname.replace(/\/$/, '')) return null;
+
+function onScreen(el) {
+  const view = el.ownerDocument.defaultView, r = el.getBoundingClientRect();
+  return r.width > 0 && r.height > 0 && r.right > 0 && r.bottom > 0 &&
+    r.left < view.innerWidth && r.top < view.innerHeight &&
+    view.getComputedStyle(el).visibility === 'visible' &&
+    (!el.checkVisibility || el.checkVisibility({checkOpacity: true, checkVisibilityCSS: true}));
+}
+
+function findTerminal(doc) {
+  for (const terminal of doc.querySelectorAll('.xterm')) {
+    if (!onScreen(terminal)) continue;
+    const input = terminal.querySelector('textarea.xterm-helper-textarea:not(:disabled):not([readonly])');
+    if (input) return {terminal, input};
+  }
+  for (const frame of doc.querySelectorAll('iframe')) {
+    if (!onScreen(frame)) continue;
+    const child = frame.contentDocument; // Cross-origin and sandboxed documents are inaccessible.
+    if (child?.location?.origin !== expected.origin) continue;
+    const found = findTerminal(child);
+    if (found) return found;
+  }
   return null;
 }
-const terminal = find('.xterm', onScreen);
-if (!terminal) return null;
-"""
-TERMINAL_TEXT = TERMINAL + r"""
-const rows = terminal.querySelectorAll('.xterm-accessibility-tree > *, .xterm-rows > *');
-return Array.from(rows, row => row.textContent.trim()).filter(Boolean).join('\n');
-"""
-TERMINAL_INPUT = TERMINAL + """
-const input = terminal.querySelector('.xterm-helper-textarea');
-if (!input) return false;
+
+function bufferRows(terminal) {
+  // Cockpit mounts xterm under a React host node. Releases store it on the
+  // component or in its state. Only read the public buffer of this widget.
+  const mount = terminal.parentElement;
+  const key = Object.keys(mount).find(key => /^__react(Fiber|InternalInstance)\$/.test(key));
+  if (!key) return [];
+  for (let owner = mount[key]; owner; owner = owner.return) {
+    const component = owner.stateNode;
+    const xterm = component?.terminal || component?.state?.terminal;
+    if (xterm?.element !== terminal) continue;
+    const buffer = xterm.buffer?.active;
+    if (!buffer) return [];
+    const rows = [];
+    for (let index = buffer.viewportY; index < buffer.viewportY + xterm.rows; index++) {
+      const line = buffer.getLine(index);
+      if (!line) break;
+      const text = line.translateToString(!buffer.getLine(index + 1)?.isWrapped);
+      if (line.isWrapped && rows.length) rows[rows.length - 1] += text;
+      else rows.push(text);
+    }
+    return rows;
+  }
+  return [];
+}
+
+const found = findTerminal(document);
+if (!found) return null;
+const {terminal, input} = found;
+let rows = bufferRows(terminal);
+if (!rows.some(row => row.trim())) {
+  rows = Array.from(terminal.querySelectorAll('.xterm-accessibility-tree > *, .xterm-rows > *'),
+                    row => row.textContent);
+}
+const hasOutput = rows.some(row => row.trim());
+if (action === 'ready') return hasOutput ? 'ready' : 'waiting-output';
+if (action === 'status') {
+  const prefix = 'ABLESTACK-' + value + ':';
+  const row = rows.find(row => row.trim().startsWith(prefix));
+  const status = row?.trim().slice(prefix.length);
+  return /^\d+$/.test(status) ? status : null;
+}
+if (action !== 'input' || !hasOutput) return false;
+const view = input.ownerDocument.defaultView;
 input.focus();
-const data = new DataTransfer();
-data.setData('text/plain', arguments[0]);
-input.dispatchEvent(new ClipboardEvent('paste', {clipboardData: data, bubbles: true, cancelable: true}));
-input.dispatchEvent(new KeyboardEvent('keydown', {
+const data = new view.DataTransfer();
+data.setData('text/plain', value);
+input.dispatchEvent(new view.ClipboardEvent('paste', {clipboardData: data, bubbles: true, cancelable: true}));
+input.dispatchEvent(new view.KeyboardEvent('keydown', {
   key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true
 }));
 return true;
@@ -985,33 +1042,40 @@ def inventory_command(alias, token):
     )
 
 
-def terminal_script(driver, source, *args):
-    return driver.script(source, *args) or driver.frame_script("iframe", source, *args)
-
-
 def run_terminal(driver, target):
-    def terminal_text():
+    def terminal(action, value=None):
         if not target_route_ready(driver, target):
             return None
-        return terminal_script(driver, TERMINAL_TEXT)
+        return driver.script(TERMINAL, target["url"], action, value)
 
-    wait_for(terminal_text, driver.timeout, "Cockpit 터미널을 찾지 못했습니다. 권한과 터미널 렌더링을 확인합니다.")
+    state = None
+
+    def ready():
+        nonlocal state
+        state = terminal("ready")
+        return state == "ready"
+
+    def readiness_failure():
+        if state == "waiting-output":
+            return "Cockpit 터미널은 열렸으나 초기 셸 출력을 읽지 못했습니다."
+        return "Cockpit 터미널 입력 영역을 찾지 못했습니다. Cube에서 터미널 메뉴가 열리는지 확인합니다."
+
+    wait_for(ready, driver.timeout, readiness_failure)
     token = uuid4().hex[:12]
     alias = target["ssh"]
     command = inventory_command(alias, token)
-    if not terminal_script(driver, TERMINAL_INPUT, command):
+    if not terminal("input", command):
         raise CaptureError("Cockpit 터미널에 명령을 입력할 수 없습니다.")
-    pattern = re.compile(rf"(?m)^ABLESTACK-{token}:(\d+)\s*$")
 
     def finished():
-        return pattern.search(terminal_text() or "")
+        return terminal("status", token)
 
     status = wait_for(finished, driver.timeout, "터미널 명령 완료를 확인하지 못했습니다.")
-    if status[1] != "0":
+    if status != "0":
         if alias:
             raise CaptureError("SSH 또는 패키지 조회 실패. 해당 Cube의 SSH 키, 호스트 키와 aspkg를 확인합니다.")
         raise CaptureError("터미널 명령 실패. Cube의 uname과 aspkg 실행 권한을 확인합니다.")
-    return finished
+    return lambda: finished() == "0"
 
 
 def capture_list(driver, kind, *traffic_view):
