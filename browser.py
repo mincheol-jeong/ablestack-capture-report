@@ -27,7 +27,6 @@ WALL_WAIT_FAILURES = {
     "content": "Wall 대시보드는 열렸지만 화면에 렌더링된 패널을 찾지 못했습니다.",
 }
 TERMINAL_FONT_SIZE = round(16 * 1.2)  # Cockpit의 기본 글자 크기는 16px이며 설정은 정수 단위입니다.
-TERMINAL_FRAME = 'iframe[name^="cockpit"][name$="/system/terminal"], iframe[src*="/system/terminal.html"]'
 DEFAULTS = {
     "cockpit": {"user": "#login-user-input", "password": "#login-password-input", "submit": "#login-button",
                 # ABLESTACK 메뉴는 초기 안내 문단을 실제 상태 요약으로 바꾼 뒤 캡처합니다.
@@ -650,7 +649,7 @@ try {
 } catch (_) {
   return null;
 }
-if (inFrame && (window === window.top || !location.pathname.endsWith('/system/terminal.html'))) return null;
+if (inFrame && window === window.top) return null;
 
 function onScreen(el) {
   const view = el.ownerDocument.defaultView, r = el.getBoundingClientRect();
@@ -704,7 +703,10 @@ function bufferRows(terminal) {
 }
 
 const found = findTerminal(document);
-if (!found) return inFrame && action === 'ready' ? 'waiting-widget' : null;
+if (!found) {
+  return inFrame && action === 'ready' && location.pathname.endsWith('/system/terminal.html')
+    ? 'waiting-widget' : null;
+}
 const {terminal, input} = found;
 let rows = bufferRows(terminal);
 if (!rows.some(row => row.trim())) {
@@ -1062,46 +1064,38 @@ def inventory_command(alias, token):
     )
 
 
-def open_terminal(driver, target):
-    url = target["url"]
-    if target_route_ready(driver, target):
-        # Discard the previous shell before querying another appliance on this host.
-        overview = urlsplit(url)._replace(path="/system", query="", fragment="").geturl()
-        driver.navigate(overview)
-        driver.check_origin(url)
-    driver.script("localStorage.setItem('terminal:font-size', String(arguments[0]));", TERMINAL_FONT_SIZE)
-    # Keep the authenticated Cockpit shell when following its terminal menu.
+def open_terminal_menu(driver, url):
+    overview = urlsplit(url)._replace(path="/system", query="", fragment="").geturl()
+    driver.navigate(overview)
+    driver.check_origin(url)
     try:
-        timeout = min(driver.timeout, 2)
-        failure = "Cockpit 터미널 주소를 열지 못했습니다."
-        wait_for(lambda: driver.script(TERMINAL_MENU, url), timeout, failure)
-        wait_for(lambda: target_route_ready(driver, target), timeout, failure)
-        return
+        return wait_for(lambda: driver.script(TERMINAL_MENU, url), min(driver.timeout, 2),
+                        "Cockpit 터미널 메뉴를 찾지 못했습니다.")
     except CaptureError:
         driver.check_origin(url)
-    driver.navigate(url)
+        return False
 
 
 def run_terminal(driver, target):
+    url = target["url"]
     use_frame = False
 
     def terminal(action, value=None):
         nonlocal use_frame
         if not target_route_ready(driver, target):
             return "waiting-route" if action == "ready" else None
-        args = (target["url"], action, value)
+        args = (url, action, value)
         if action != "ready":
             if use_frame:
-                return driver.frame_script(TERMINAL_FRAME, TERMINAL, *args, True)
+                return driver.frame_script("iframe", TERMINAL, *args, True)
             return driver.script(TERMINAL, *args, False)
-        # Use the browser's own frame context for the Cockpit terminal page.
-        # Older layouts and nested frames can still be read from the shell DOM.
-        frame_state = driver.frame_script(TERMINAL_FRAME, TERMINAL, *args, True)
-        if frame_state == "ready":
-            use_frame = True
-            return frame_state
         shell_state = driver.script(TERMINAL, *args, False)
-        return shell_state or frame_state
+        if shell_state == "ready":
+            use_frame = False
+            return shell_state
+        frame_state = driver.frame_script("iframe", TERMINAL, *args, True)
+        use_frame = frame_state == "ready"
+        return frame_state if use_frame else shell_state or frame_state
 
     state = None
 
@@ -1119,7 +1113,21 @@ def run_terminal(driver, target):
             return "Cockpit 터미널은 열렸으나 초기 셸 출력을 읽지 못했습니다."
         return "Cockpit 터미널 입력 영역을 찾지 못했습니다. Cube에서 터미널 메뉴가 열리는지 확인합니다."
 
-    wait_for(ready, driver.timeout, readiness_failure)
+    def ready_before_retry():
+        try:
+            return wait_for(ready, min(driver.timeout, 5), readiness_failure)
+        except CaptureError:
+            driver.check_origin(url)
+            return False
+
+    driver.check_origin(url)
+    driver.script("localStorage.setItem('terminal:font-size', String(arguments[0]));", TERMINAL_FONT_SIZE)
+    # Direct navigation starts a fresh terminal and matches the working older releases.
+    driver.navigate(url)
+    if not ready_before_retry() and not (open_terminal_menu(driver, url) and ready_before_retry()):
+        # Allow the full configured wait on a fresh load when quick attempts fail.
+        driver.navigate(url)
+        wait_for(ready, driver.timeout, readiness_failure)
     token = uuid4().hex[:12]
     alias = target["ssh"]
     command = inventory_command(alias, token)
@@ -1200,9 +1208,7 @@ def capture_page(driver, target, previous_page=None):
             return status
 
         wait_for(select_traffic, driver.timeout, f"Mold의 {traffic} 트래픽 유형을 열지 못했습니다.")
-    elif target.get("terminal"):
-        open_terminal(driver, target)
-    elif explicit and driver.check_origin(url) != url:
+    elif explicit and not target.get("terminal") and driver.check_origin(url) != url:
         driver.navigate(url)
 
     wall_state = "route"

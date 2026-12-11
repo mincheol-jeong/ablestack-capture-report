@@ -41,6 +41,18 @@ TERMINAL_FIXTURE = r"""
 const mount = document.getElementById('mount'), terminal = mount.firstElementChild;
 const input = terminal.querySelector('textarea'), canvas = terminal.querySelector('canvas');
 let output = ['[test@cube ~]$'], command = '';
+const rows = new URLSearchParams(location.search).has('legacy') ? terminal.appendChild(document.createElement('div')) : null;
+function renderText() {
+  if (!rows) return;
+  rows.className = 'xterm-rows';
+  rows.hidden = true;
+  rows.replaceChildren(...output.map(text => {
+    const row = document.createElement('div');
+    row.textContent = text;
+    return row;
+  }));
+}
+renderText();
 const buffer = { viewportY: 0, getLine: index => index < output.length
   ? {translateToString: () => output[index]} : undefined };
 const xterm = {element: terminal, rows: 24, buffer: {active: buffer}};
@@ -61,6 +73,7 @@ input.addEventListener('keydown', event => {
   drawing.font = '20px monospace';
   lines.forEach((line, index) => drawing.fillText(line, 24, 38 + index * 30));
   output = [...lines, 'ABLESTACK-' + token + ':0'];
+  renderText();
 });
 </script>
 """
@@ -69,6 +82,7 @@ COCKPIT_TERMINAL_MENU = """
 <a href="/system/terminal?ssh=&menu=1">Cube</a>
 <a href="/system/terminal?ssh=scvm1&menu=1">SCVM</a>
 <a href="/system/terminal?ssh=ccvm&menu=1">CCVM</a>
+<a href="/system/terminal?ssh=&menu=blank">Cube with uninitialized menu frame</a>
 </nav>
 <script>
 document.querySelector('nav').addEventListener('click', event => {
@@ -108,18 +122,23 @@ def handler_for(password, token):
 
         def do_GET(self):
             parts = urlsplit(self.path)
+            query = parse_qs(parts.query)
             if parts.path in {"/terminal-menu-test", "/system"}:
                 self.html(COCKPIT_TERMINAL_MENU)
                 return
-            if parts.path == "/system/terminal" and "menu" in parse_qs(parts.query):
-                self.html("Open the terminal from the Cockpit menu.")
-                return
+            if parts.path == "/system/terminal":
+                if query.get("menu") == ["1"]:
+                    self.html("Open the terminal from the Cockpit menu.")
+                    return
+                if query.get("menu") == ["blank"]:
+                    self.html('<iframe src="/cockpit/@localhost/system/terminal.html?legacy=1"></iframe>')
+                    return
             if parts.path in {"/system/terminal", "/terminal/frame"}:
                 child = "/terminal/frame" if parts.path == "/system/terminal" else "/terminal/screen"
                 self.html(f'<iframe src="{child}?{escape(parts.query)}"></iframe>')
                 return
             if parts.path in {"/terminal/screen", "/cockpit/@localhost/system/terminal.html"}:
-                self.html(TERMINAL_FIXTURE)
+                self.html("Terminal frame opened." if query.get("menu") == ["blank"] else TERMINAL_FIXTURE)
                 return
             route = parts.path.strip("/").split("/")
             if len(route) != 2 or route[0] not in NAMES:
@@ -417,6 +436,11 @@ def verify_terminal_capture(base, playwright):
         target = {"kind": "cockpit", "login_url": base, "route": ("path", "/system/terminal"),
                   "terminal": True, "ssh": None, "selectors": {}, "settle_seconds": 0.1, "timeout_seconds": 8}
         with driver.page(target):
+            driver.navigate(f"{base}/terminal-menu-test")
+            url = f"{base}/system/terminal?ssh=&menu=blank"
+            images, _ = capture_page(driver, dict(target, url=url))
+            check(len(images) == 1 and first_pixel(images[0]) == READY_RGB, "직접 연 터미널 증빙 누락")
+        with driver.page(target):
             driver.navigate(base)
             images, _ = capture_page(driver, dict(target, url=f"{base}/system/terminal"))
             check(len(images) == 1 and first_pixel(images[0]) == READY_RGB, "중첩 터미널 증빙 누락")
@@ -426,7 +450,8 @@ def verify_terminal_capture(base, playwright):
                 url = f"{base}/system/terminal?ssh={alias or ''}&menu=1"
                 images, _ = capture_page(driver, dict(target, url=url, ssh=alias))
                 check(len(images) == 1 and first_pixel(images[0]) == READY_RGB, f"{alias or 'Cube'} 터미널 증빙 누락")
-    print("Cube, SCVM, and CCVM terminal capture passed for the Cockpit menu and nested canvas.", flush=True)
+    print("Cube, SCVM, and CCVM terminal capture passed for direct navigation, the Cockpit menu, and nested canvas.",
+          flush=True)
 
 
 def main():
