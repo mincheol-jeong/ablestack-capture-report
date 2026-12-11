@@ -1,0 +1,33 @@
+name: Verify Diplo terminal preview on Windows
+on:
+  push:
+    branches: [codex/diplo-terminal-preview-v1.4.9]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: windows-2022
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Build Windows EXE and prepare a test terminal
+        run: |
+          $env:CGO_ENABLED = '0'
+          go build -tags offline -trimpath -ldflags="-s -w" -o launcher.exe .
+          if ($LASTEXITCODE -ne 0) { throw 'Launcher build failed' }
+          py -3 prepare_offline_packages.py --launcher launcher.exe --output CaptureReport.exe
+          if ($LASTEXITCODE -ne 0) { throw 'Packaging failed' }
+          py -3 -m pip install --only-binary=:all: pywinpty
+          if ($LASTEXITCODE -ne 0) { throw 'Windows test terminal setup failed' }
+      - name: Verify interactive input and both report formats
+        run: py -3 verify_windows_input.py
+      - name: Verify embedded Windows files and dependency checksums
+        run: py -3 verify_release_windows.py CaptureReport.exe
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: capture-report-windows-exe
+          path: CaptureReport.exe
+          compression-level: 0
+          if-no-files-found: error
