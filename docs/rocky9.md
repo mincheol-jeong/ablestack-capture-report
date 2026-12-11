@@ -1,6 +1,6 @@
 # Rocky Linux 9.8·9.9 폐쇄망에서 보고서 만들기
 
-[프로젝트 홈](../README.md) · [v1.4.10 릴리스 노트](https://github.com/mincheol-jeong/ablestack-capture-report/releases/tag/v1.4.10) · [운영·개발 참고서](reference.md)
+[프로젝트 홈](../README.md) · [v1.4.11 릴리스 노트](https://github.com/mincheol-jeong/ablestack-capture-report/releases/tag/v1.4.11) · [운영·개발 참고서](reference.md)
 
 Rocky Linux 9.8·9.9 기반의 **ABLESTACK OS**와 일반 Rocky Linux 9.8·9.9 **x86_64**용 RPM입니다. 보고서 프로그램, Chrome for Testing의 Chromium Headless Shell과 ChromeDriver `159.0.8154.59`, Python·curl·한글 글꼴 등 실행 의존성이 들어 있습니다.
 
@@ -10,17 +10,17 @@ Rocky Linux 9.8·9.9 기반의 **ABLESTACK OS**와 일반 Rocky Linux 9.8·9.9 *
 
 `cat /etc/rocky-release`에 나온 기반 버전을 보고 아래에서 RPM을 고르세요. 폐쇄망이라면 인터넷이 되는 컴퓨터에서 받아 현장이 허용한 방법으로 옮깁니다.
 
-| 설치 환경 | v1.4.10 RPM | 파일 검증 |
+| 설치 환경 | v1.4.11 RPM | 파일 검증 |
 | --- | --- | --- |
-| **Rocky Linux 9.8 기반** | [`1.4.10-1.el9_8` RPM](https://github.com/mincheol-jeong/ablestack-capture-report/releases/download/v1.4.10/ablestack-capture-report-1.4.10-1.el9_8.x86_64.rpm) | [SHA-256](https://github.com/mincheol-jeong/ablestack-capture-report/releases/download/v1.4.10/ablestack-capture-report-1.4.10-1.el9_8.x86_64.rpm.sha256) |
-| **Rocky Linux 9.9 기반** | [`1.4.10-1.el9_9` RPM](https://github.com/mincheol-jeong/ablestack-capture-report/releases/download/v1.4.10/ablestack-capture-report-1.4.10-1.el9_9.x86_64.rpm) | [SHA-256](https://github.com/mincheol-jeong/ablestack-capture-report/releases/download/v1.4.10/ablestack-capture-report-1.4.10-1.el9_9.x86_64.rpm.sha256) |
+| **Rocky Linux 9.8 기반** | [`1.4.11-1.el9_8` RPM](https://github.com/mincheol-jeong/ablestack-capture-report/releases/download/v1.4.11/ablestack-capture-report-1.4.11-1.el9_8.x86_64.rpm) | [SHA-256](https://github.com/mincheol-jeong/ablestack-capture-report/releases/download/v1.4.11/ablestack-capture-report-1.4.11-1.el9_8.x86_64.rpm.sha256) |
+| **Rocky Linux 9.9 기반** | [`1.4.11-1.el9_9` RPM](https://github.com/mincheol-jeong/ablestack-capture-report/releases/download/v1.4.11/ablestack-capture-report-1.4.11-1.el9_9.x86_64.rpm) | [SHA-256](https://github.com/mincheol-jeong/ablestack-capture-report/releases/download/v1.4.11/ablestack-capture-report-1.4.11-1.el9_9.x86_64.rpm.sha256) |
 
 9.8 전용 RPM은 Rocky Linux 9.8 저장소의 의존성을 담고, 이미 설치된 `glibc`, Python 등의 RPM 버전을 그대로 사용합니다. 누락된 의존성을 채우기 위해 기존 패키지를 교체해야 할 경우 설치를 중단합니다.
 
 RPM과 같은 이름의 `.sha256` 파일도 받았다면 설치 파일을 확인할 수 있습니다. 아래는 9.8 전용 RPM의 예입니다.
 
 ```bash
-sha256sum -c ablestack-capture-report-1.4.10-1.el9_8.x86_64.rpm.sha256
+sha256sum -c ablestack-capture-report-1.4.11-1.el9_8.x86_64.rpm.sha256
 ```
 
 ## 2. RPM 설치하기
@@ -30,16 +30,18 @@ ABLESTACK OS에서는 RPM 파일을 `aspkg`로 설치합니다. 설치 파일이
 ### Rocky Linux 9.8 전용 RPM
 
 ```bash
-sudo aspkg -Uvh ./ablestack-capture-report-1.4.10-1.el9_8.x86_64.rpm
+sudo aspkg -Uvh ./ablestack-capture-report-1.4.11-1.el9_8.x86_64.rpm
 ```
 
 ### Rocky Linux 9.9용 RPM
 
 ```bash
-sudo aspkg -Uvh ./ablestack-capture-report-1.4.10-1.el9_9.x86_64.rpm
+sudo aspkg -Uvh ./ablestack-capture-report-1.4.11-1.el9_9.x86_64.rpm
 ```
 
 일반 Rocky Linux에서는 설치 명령에 `rpm -Uvh`를 사용합니다. 같은 명령으로 기존 버전도 업그레이드할 수 있습니다.
+
+v1.4.11 테스트 RPM을 이미 설치했다면 같은 버전으로 표시되므로 위 설치 명령에 `--replacepkgs`를 추가해 정식 RPM으로 교체하세요.
 
 설치를 마치면 `/usr/share/ablestack/CaptureReport.sh`로 실행할 수 있습니다. 프로그램과 폐쇄망용 패키지 파일은 `/usr/share/ablestack/capture-report/`에 설치됩니다.
 
@@ -65,11 +67,13 @@ bash /usr/share/ablestack/CaptureReport.sh
 
 캡처 시작 시 내장 ChromeDriver 버전과 실제 브라우저 세션의 Chromium 버전을 확인합니다. 기존 시스템 브라우저 패키지가 있으면 버전을 표시하며 CaptureReport는 자체 브라우저를 사용합니다.
 
+내장 Chromium이 Cockpit 터미널에 필요한 WebGL2를 초기화하지 못하면 소프트웨어 렌더러를 시도합니다. 전환에 성공하면 콘솔에 사용 중인 렌더러가 표시됩니다. Cube·SCVM·CCVM 터미널에서 `java --version`도 조회하며, Java가 없는 장비에서는 나머지 조회 결과를 그대로 캡처합니다.
+
 업그레이드 후에는 콘솔에서 Chromium 버전 바로 아래에 새 프로그램 버전이 표시되는지 확인할 수 있습니다.
 
 ```text
 Chromium 159.0.8154.59
-ablestack-capture-report v1.4.10
+ablestack-capture-report v1.4.11
 ```
 
 `root`로 실행하면 보고서 파일의 소유자는 `root`입니다. ChromeDriver와 Chromium은 RPM이 만든 `ablestack-capture` 시스템 계정으로 실행하며, Chromium의 기본 샌드박스를 사용합니다. 이전 버전의 `site.json`과 `site.backup-*.json`에 비밀번호가 들어 있을 수 있으니 작업 폴더를 확인해 정리하세요.

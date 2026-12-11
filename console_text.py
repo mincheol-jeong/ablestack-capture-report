@@ -64,6 +64,7 @@ ERRORS = {
     "Wall 대시보드는 열렸지만": "The Wall dashboard opened, but no rendered panels were found.",
     "Wall 화면 로딩 시간 초과.": "The Wall dashboard did not load in time.",
     "Cockpit 터미널 주소를 열지": "Could not open the Cockpit terminal route. Check the login session and terminal menu.",
+    "Cockpit 터미널에 필요한 WebGL2": "The capture browser could not initialize WebGL2 for the Cockpit terminal.",
     "Cockpit 터미널 페이지는 열렸으나": "The Cockpit terminal page opened, but its input area did not render.",
     "Cockpit 터미널은 열렸으나": "The Cockpit terminal opened, but its initial shell output could not be read.",
     "Cockpit 터미널 입력 영역을": "Could not find the Cockpit terminal input. Check whether the terminal opens in Cube.",

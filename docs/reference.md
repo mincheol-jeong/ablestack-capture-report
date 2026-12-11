@@ -1,6 +1,6 @@
 # 운영·개발 참고서
 
-[프로젝트 홈](../README.md) · [Windows 처음 사용하기](quickstart.md) · [Linux 설치 가이드](rocky9.md) · [v1.4.10 릴리스 노트](https://github.com/mincheol-jeong/ablestack-capture-report/releases/tag/v1.4.10)
+[프로젝트 홈](../README.md) · [Windows 처음 사용하기](quickstart.md) · [Linux 설치 가이드](rocky9.md) · [v1.4.11 릴리스 노트](https://github.com/mincheol-jeong/ablestack-capture-report/releases/tag/v1.4.11)
 
 ## Windows EXE 설정과 명령줄
 
@@ -54,7 +54,7 @@ Rocky Linux 9.8·9.9 기반 x86_64의 폐쇄망 설치에는 [배포용 RPM](roc
 
 ABLESTACK OS에서는 `aspkg -Uvh`로 RPM을 설치합니다. 실행 스크립트는 설치된 패키지를 `aspkg`로 확인하고 누락된 패키지를 `aspm`으로 설치합니다. 명령이 필요하지만 찾을 수 없으면 해당 명령의 이름을 표시하고 중단합니다.
 
-Rocky Linux 9.8 기반은 `1.4.10-1.el9_8` RPM을 사용합니다. 누락된 의존성을 채우기 위해 기존 glibc, Python 등 설치된 패키지의 버전 변경이나 제거가 필요하면 설치를 중단합니다. Rocky Linux 9.9 기반은 `1.4.10-1.el9_9` RPM을 사용합니다.
+Rocky Linux 9.8 기반은 `1.4.11-1.el9_8` RPM을 사용합니다. 누락된 의존성을 채우기 위해 기존 glibc, Python 등 설치된 패키지의 버전 변경이나 제거가 필요하면 설치를 중단합니다. Rocky Linux 9.9 기반은 `1.4.11-1.el9_9` RPM을 사용합니다.
 
 관리 PC에서 대상 주소에 접속할 수 있어야 합니다. Python 3.9 이상, curl, Chromium 또는 Google Chrome, 호환되는 ChromeDriver가 필요합니다. 별도의 pip 패키지나 Microsoft Office는 필요하지 않습니다.
 
@@ -112,8 +112,9 @@ Windows에서는 `.\CaptureReport.exe --config .\capture-settings.json`으로 �
 - Mold·Glue 목록은 화면의 페이지당 표시 개수를 사용합니다. 한 페이지가 화면 높이를 넘으면 상단과 하단을 각각 브라우저 화면 전체로 캡처합니다. 하단에는 표의 원래 열 제목과 마지막 행, 합계, 페이지 번호가 들어가며 실제 페이지 컨트롤은 표 아래에 표시합니다. 목록이 두 화면을 넘으면 처음과 끝에 해당하는 화면을 저장합니다. 분할 PNG는 `Mold-가상머신-01-상단.png`, `Mold-가상머신-01-하단.png`처럼 저장하며 PPTX에도 같은 페이지 번호와 위치를 표시합니다. 다음 페이지는 현재 페이지의 캡처가 끝난 뒤 엽니다.
 - Mold의 물리 네트워크 목록은 Zone 다음에 캡처합니다. 목록에서 확인한 각 물리 네트워크의 트래픽 유형(Guest, Management, Public, Storage) 중 화면에 있는 유형만 엽니다. 상세 제목과 PNG 파일명에는 물리 네트워크 이름과 트래픽 유형이 들어갑니다. 페이지가 나뉘면 페이지 번호와 상단·하단도 기록합니다.
 - `master_host`에 `hosts`에 입력한 마스터 호스트의 `name`을 지정합니다. CCVM은 이 호스트에서 `ssh ccvm`으로 접속해 수집합니다. HCI의 SCVM은 `hosts` 순서대로 첫 번째 호스트에서 `ssh scvm1`, 두 번째에서 `ssh scvm2`, 세 번째에서 `ssh scvm3`처럼 접속합니다. 이전 설정의 `hosts[].scvm_ssh` 값은 무시합니다. `services.glue`에는 활성 Glue 대시보드의 IP나 VIP와 웹 계정 참조를 넣습니다.
-- 터미널 캡처는 Cube Cockpit에서 `uname -r`, `aspkg -qa | grep cloudstack`, `aspkg -qa | grep ca-certificate`를 실행하고 세 결과를 한 화면에 담습니다. SCVM·CCVM은 해당 Cube 계정의 SSH 설정을 사용하며, 비밀번호나 호스트 키 확인 입력 없이 접속할 수 있어야 합니다. 패키지 조회에 일치하는 결과가 없으면 터미널에 표시합니다.
+- Cube·SCVM·CCVM 터미널에서 `uname -r`, `aspkg -qa | grep cloudstack`, `aspkg -qa | grep ca-certificate`, `java --version`을 실행하고 결과를 한 화면에 담습니다. 패키지 조회에 일치하는 결과가 없거나 Java 버전을 확인할 수 없으면 터미널에 표시합니다. SCVM·CCVM은 해당 Cube 계정의 SSH 설정을 사용하며, 비밀번호나 호스트 키 확인 입력 없이 접속할 수 있어야 합니다.
 - Diplo에서는 `/system/terminal`을 직접 열어 셸 입력을 기다립니다. 입력이 준비되지 않을 때만 Cockpit 메뉴를 시도하고, 터미널 프레임에서 명령 출력과 완료를 확인합니다. Cube·SCVM·CCVM은 각각 새 셸에서 조회합니다. 실패 원인은 콘솔과 `results.json`에서 확인할 수 있습니다.
+- Rocky Linux RPM의 내장 Chromium에서는 첫 Cockpit 세션에서 WebGL2를 검사합니다. 기본 렌더러로 초기화할 수 없으면 브라우저를 소프트웨어 렌더러로 다시 열고, 성공한 설정을 이후 Cockpit 세션에 적용합니다.
 - Wall의 상세 캡처는 `services.wall`의 주소와 포트에서 종합 대시보드, 호스트 종합현황, 가상머신 종합현황을 엽니다. 호스트 IP와 Cube 포트는 `hosts`에서 가져옵니다. CCVM 지표 주소는 Mold의 호스트 주소를 기본으로 사용하며, 별도 IP가 필요하면 최상위 `ccvm_ip`를 입력합니다. 가상머신 종합현황의 기본 경로는 `/d/fec03xz3etj40e/6aa8fea`이며 그룹과 가상머신 모두 `$__all`로 조회합니다. 현장별 대시보드는 `services.wall.dashboards`의 `overview`, `hosts`, `vms`에 `/d/UID/이름`으로 지정할 수 있습니다.
 
 **기존 JSON에서 IP만 지정했을 때의 기본 주소**
@@ -263,7 +264,7 @@ python3 selftest.py
 
 로컬 시험용 로그인 페이지에 실제 브라우저로 접속합니다. HCI 3호스트 전체 성공 및 두 번째 호스트 인증 실패, VM·Standalone 2호스트, HCI 공통 대시보드 전용, 접속 오류와 로딩 시간 초과를 시험합니다. iframe의 상태값과 Wall 그래프가 표시된 시점의 PNG를 검사합니다. 대상별 실패 사유, 인증 정보 제외, PPTX 장수와 이미지 비율, 현장 제출 증빙 첨부, 하단 캡션과 작업 결과 영역 제거를 검증합니다. 결과는 `selftest-output/`에 저장합니다.
 
-터미널만 시험하려면 `python3 selftest.py --case terminal`을 실행합니다. 주소를 직접 여는 경로와 Cockpit 메뉴로 다시 시도하는 경로에서 Cube·SCVM·CCVM 화면을 캡처하는지 로컬 시험 페이지에서 확인합니다.
+터미널만 시험하려면 `python3 selftest.py --case terminal`을 실행합니다. 주소를 직접 여는 경로와 Cockpit 메뉴로 다시 시도하는 경로에서 Cube·SCVM·CCVM의 Java 조회 명령과 화면 캡처를 확인합니다. Rocky Linux 9.9 RPM 빌드에서는 추가로 실제 Cockpit 터미널에서 소프트웨어 렌더러와 Java 조회를 검사합니다.
 
 ## EXE에 포함된 외부 구성 요소
 

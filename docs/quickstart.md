@@ -1,6 +1,6 @@
 # Windows에서 처음 보고서 만들기
 
-[프로젝트 홈](../README.md) · [v1.4.10 릴리스 노트](https://github.com/mincheol-jeong/ablestack-capture-report/releases/tag/v1.4.10) · [운영·개발 참고서](reference.md)
+[프로젝트 홈](../README.md) · [v1.4.11 릴리스 노트](https://github.com/mincheol-jeong/ablestack-capture-report/releases/tag/v1.4.11) · [운영·개발 참고서](reference.md)
 
 `CaptureReport.exe`를 실행하고 화면의 질문에 답하면 **Word 보고서 `report.docx`**와 **PowerPoint 보고서 `report.pptx`**가 만들어집니다. 보고서를 생성하는 PC에 Word나 PowerPoint를 설치할 필요는 없습니다.
 
@@ -23,11 +23,11 @@ IP는 장비의 주소이고, 포트는 같은 주소에서 어느 서비스에 
 
 ## 2. EXE 다운로드하기
 
-1. [v1.4.10 CaptureReport.exe](https://github.com/mincheol-jeong/ablestack-capture-report/releases/download/v1.4.10/CaptureReport.exe)를 받습니다.
+1. [v1.4.11 CaptureReport.exe](https://github.com/mincheol-jeong/ablestack-capture-report/releases/download/v1.4.11/CaptureReport.exe)를 받습니다.
 2. 바탕 화면이나 문서 폴더에 `ABLESTACK-Report` 폴더를 만들고 EXE를 넣습니다. 이미 사용 중이라면 작업 폴더의 EXE를 새 파일로 교체합니다.
 3. **폐쇄망**에서는 인터넷이 되는 PC에서 먼저 받은 뒤, 현장에서 허용하는 방법으로 관리 PC에 옮깁니다. EXE에는 실행에 필요한 패키지가 들어 있습니다.
 
-Edge가 *isn't commonly downloaded*라고 표시하면 릴리스 페이지에서 받은 파일인지 확인하세요. 파일이 맞는지 확인하려면 아래 명령이 보여 주는 값을 릴리스의 SHA-256 파일과 비교하세요. SHA-256은 파일마다 계산할 수 있는 확인 번호입니다. 명령은 EXE가 있는 폴더의 PowerShell에서 실행합니다. [CaptureReport.exe SHA-256](https://github.com/mincheol-jeong/ablestack-capture-report/releases/download/v1.4.10/CaptureReport.exe.sha256) · [Microsoft SmartScreen 안내](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-security-smartscreen)
+Edge가 *isn't commonly downloaded*라고 표시하면 릴리스 페이지에서 받은 파일인지 확인하세요. 파일이 맞는지 확인하려면 아래 명령이 보여 주는 값을 릴리스의 SHA-256 파일과 비교하세요. SHA-256은 파일마다 계산할 수 있는 확인 번호입니다. 명령은 EXE가 있는 폴더의 PowerShell에서 실행합니다. [CaptureReport.exe SHA-256](https://github.com/mincheol-jeong/ablestack-capture-report/releases/download/v1.4.11/CaptureReport.exe.sha256) · [Microsoft SmartScreen 안내](https://learn.microsoft.com/en-us/deployedge/microsoft-edge-security-smartscreen)
 
 ```powershell
 Get-FileHash .\CaptureReport.exe -Algorithm SHA256
@@ -55,9 +55,11 @@ Get-FileHash .\CaptureReport.exe -Algorithm SHA256
 
 IP 질문에는 `192.0.2.11`처럼 IP만 넣고, 포트 질문에 포트 번호를 넣습니다. 기본 포트를 쓰는 곳이면 Enter만 누릅니다. 비밀번호 입력 중에는 글자가 화면에 표시되지 않습니다. 입력을 마치고 Enter를 누르면 됩니다.
 
-> **HCI 또는 CCVM 터미널 캡처**
+> **Cube·SCVM·CCVM 터미널 캡처**
 >
 > Diplo에서는 터미널 주소를 먼저 열고, 셸 입력이 준비되지 않을 때 Cockpit 메뉴로 다시 시도합니다.
+>
+> 세 터미널에서 커널과 패키지에 이어 `java --version`을 조회합니다. Java가 없는 장비에서도 나머지 조회 결과와 화면이 저장됩니다.
 >
 > Cube에서 SCVM과 CCVM에 접속하기 위한 SSH 설정은 현장에 준비되어 있어야 합니다. SSH는 다른 장비의 터미널을 여는 방법입니다. HCI는 입력 순서대로 첫 Cube에서 `scvm1`, 두 번째 Cube에서 `scvm2`를 사용합니다. CCVM은 마스터 Cube에서 `ccvm`을 사용합니다. 화면에 비밀번호나 호스트 키 확인 질문이 뜨면 담당자에게 기존 SSH 설정을 확인해 달라고 하세요.
 
@@ -65,7 +67,7 @@ IP 질문에는 `192.0.2.11`처럼 IP만 넣고, 포트 질문에 포트 번호�
 
 입력을 마치면 바로 캡처를 시작합니다. 입력한 설정과 비밀번호는 이번 실행에서만 사용합니다. 처음 실행할 때는 필요한 구성 요소를 준비하는 데 시간이 걸릴 수 있습니다. 캡처가 끝나면 콘솔 마지막에 보고서 경로가 표시됩니다.
 
-실행 중인 프로그램 버전은 콘솔에 표시됩니다. 브라우저 버전 바로 아래에서 `ablestack-capture-report v1.4.10`를 확인할 수 있습니다.
+실행 중인 프로그램 버전은 콘솔에 표시됩니다. 브라우저 버전 바로 아래에서 `ablestack-capture-report v1.4.11`을 확인할 수 있습니다.
 
 EXE를 넣은 폴더에서 **`output` → 이번 실행 폴더** 순서로 들어갑니다. 문서로 읽고 편집하려면 `report.docx`를 열고, 슬라이드로 보려면 `report.pptx`를 엽니다.
 

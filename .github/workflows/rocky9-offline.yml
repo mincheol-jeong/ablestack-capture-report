@@ -179,3 +179,37 @@ jobs:
             docker exec "$container" test ! -e /tmp/capture-test-blocked-command
             echo 'Verified installation and capture without calling the blocked rpm or dnf commands.'
           fi
+      - name: Capture the genuine Cockpit 366 terminal with the installed browser
+        if: inputs.rocky_target == '9.9'
+        run: |
+          set -euo pipefail
+          installer=("$PWD"/dist/ablestack-capture-report-*.el9_9.x86_64.rpm)
+          test "${#installer[@]}" = 1
+          container=$(docker run -d --cap-add SYS_ADMIN \
+            --security-opt seccomp=unconfined --security-opt apparmor=unconfined \
+            -v "${installer[0]}:/installer.rpm:ro" -v "$PWD/linux/test-real-terminal.py:/test-real-terminal.py:ro" \
+            "$ROCKY_99_IMAGE" sleep infinity)
+          trap 'docker rm -f "$container" >/dev/null' EXIT
+          docker exec -i "$container" bash -s <<'SETUP'
+          set -euo pipefail
+          dnf -q -y --setopt=install_weak_deps=False install cockpit-ws cockpit-system dbus-daemon
+          rpm -q cockpit-system
+          rpm -Uvh /installer.rpm
+          app=/usr/share/ablestack/capture-report
+          "$app/CaptureReport.sh" "$app/hci.example.json" --check >/tmp/capture-check.log
+          useradd --create-home reporttest
+          install -d -o reporttest -g reporttest -m 0700 /home/reporttest/runtime
+          ln -s /usr/bin/rpm /usr/local/bin/aspkg
+          cat > /usr/local/bin/java <<'JAVA_FIXTURE'
+          #!/bin/sh
+          test "$#" -eq 1 && test "$1" = --version || exit 2
+          printf '%s\n' "$1" > "$HOME/java-version-invoked"
+          printf '%s\n' 'openjdk 17.0.0 (capture-report fixture)'
+          JAVA_FIXTURE
+          chmod 0755 /usr/local/bin/java
+          mkdir -p /run/dbus
+          dbus-daemon --system --fork
+          SETUP
+          docker network disconnect bridge "$container"
+          docker exec --user reporttest --env HOME=/home/reporttest --env XDG_RUNTIME_DIR=/home/reporttest/runtime \
+            "$container" python3 /test-real-terminal.py
