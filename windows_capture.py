@@ -14,7 +14,7 @@ except (ImportError, OSError):
 
 from browser import CONNECTION_ERRORS, FORM, FRAMES, CaptureError, DriverError, check_origin
 from capture_report import run_cli
-from console_text import console_reason, console_text
+from console_text import console_reason, console_text, print_application_version
 
 BRANDED_BROWSERS = {"chrome": ("chrome", "Google Chrome"), "edge": ("msedge", "Microsoft Edge")}
 
@@ -172,6 +172,7 @@ def local_playwright(timeout, choice="auto"):
     try:
         with sync_playwright() as playwright:
             browser = launch_browser(playwright.chromium, timeout, choice)
+            print_application_version()
             try:
                 yield PlaywrightDriver(browser, timeout)
             finally:

@@ -22,6 +22,8 @@ if [[ -n "$source_rpm" ]]; then
 fi
 
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
+capture_version=$(<VERSION)
+[[ "$capture_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
 output_dir=$PWD/dist
 work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
@@ -29,7 +31,7 @@ trap 'rm -rf -- "$work"' EXIT
 bundle=$work/bundle
 rpmbuild_dir=$work/rpmbuild
 install -d "$bundle"/{app,browser,keys,rpms} "$rpmbuild_dir/SOURCES" "$output_dir"
-cp -- browser.py capture_pages.py capture_report.py config.py console_text.py report.py word_report.py \
+cp -- VERSION browser.py capture_pages.py capture_report.py config.py console_text.py report.py word_report.py \
     layout.docx layout.pptx hci.example.json vm.example.json standalone.example.json "$bundle/app/"
 install -m 0755 linux/CaptureReport.sh "$bundle/CaptureReport.sh"
 printf '%s\n' "$target" > "$bundle/rocky-target"
@@ -104,7 +106,7 @@ if [[ "$target" == 9.8 ]]; then
 else
     rpm_options=()
 fi
-rpm_options+=(--define "dist .el9_${target#9.}")
+rpm_options+=(--define "dist .el9_${target#9.}" --define "capture_version $capture_version")
 
 if [[ -n "$source_rpm" ]]; then
     previous_app=./usr/share/ablestack/capture-report

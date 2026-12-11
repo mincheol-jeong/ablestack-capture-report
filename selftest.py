@@ -64,6 +64,27 @@ input.addEventListener('keydown', event => {
 });
 </script>
 """
+COCKPIT_TERMINAL_MENU = """
+<nav>
+<a href="/system/terminal?ssh=&menu=1">Cube</a>
+<a href="/system/terminal?ssh=scvm1&menu=1">SCVM</a>
+<a href="/system/terminal?ssh=ccvm&menu=1">CCVM</a>
+</nav>
+<script>
+document.querySelector('nav').addEventListener('click', event => {
+  const url = new URL(event.target.href);
+  event.preventDefault();
+  history.pushState(null, '', url);
+  const frame = document.createElement('iframe');
+  frame.name = 'cockpit1:localhost/system/terminal';
+  frame.className = 'container-frame';
+  frame.src = '/cockpit/@localhost/system/terminal.html' + url.search;
+  // The driver's frame context must work without a child document in the shell probe.
+  Object.defineProperty(frame, 'contentDocument', {get: () => null});
+  document.body.append(frame);
+});
+</script>
+"""
 
 
 def handler_for(password, token):
@@ -87,11 +108,17 @@ def handler_for(password, token):
 
         def do_GET(self):
             parts = urlsplit(self.path)
+            if parts.path in {"/terminal-menu-test", "/system"}:
+                self.html(COCKPIT_TERMINAL_MENU)
+                return
+            if parts.path == "/system/terminal" and "menu" in parse_qs(parts.query):
+                self.html("Open the terminal from the Cockpit menu.")
+                return
             if parts.path in {"/system/terminal", "/terminal/frame"}:
                 child = "/terminal/frame" if parts.path == "/system/terminal" else "/terminal/screen"
                 self.html(f'<iframe src="{child}?{escape(parts.query)}"></iframe>')
                 return
-            if parts.path == "/terminal/screen":
+            if parts.path in {"/terminal/screen", "/cockpit/@localhost/system/terminal.html"}:
                 self.html(TERMINAL_FIXTURE)
                 return
             route = parts.path.strip("/").split("/")
@@ -387,15 +414,19 @@ def verify_terminal_capture(base, playwright):
         browser_factory = local_driver
 
     with browser_factory(8) as driver:
-        for alias in (None, "scvm1", "ccvm"):
-            url = f"{base}/system/terminal?ssh={alias or ''}"
-            target = {"kind": "cockpit", "url": url, "login_url": base, "route": ("path", "/system/terminal"),
-                      "terminal": True, "ssh": alias, "selectors": {}, "settle_seconds": 0.1, "timeout_seconds": 8}
-            with driver.page(target):
-                driver.navigate(base)
-                images, _ = capture_page(driver, target)
-            check(len(images) == 1 and first_pixel(images[0]) == READY_RGB, f"{alias or 'Cube'} 터미널 증빙 누락")
-    print("Cube, SCVM, and CCVM nested canvas terminal capture passed.", flush=True)
+        target = {"kind": "cockpit", "login_url": base, "route": ("path", "/system/terminal"),
+                  "terminal": True, "ssh": None, "selectors": {}, "settle_seconds": 0.1, "timeout_seconds": 8}
+        with driver.page(target):
+            driver.navigate(base)
+            images, _ = capture_page(driver, dict(target, url=f"{base}/system/terminal"))
+            check(len(images) == 1 and first_pixel(images[0]) == READY_RGB, "중첩 터미널 증빙 누락")
+        with driver.page(target):
+            driver.navigate(f"{base}/terminal-menu-test")
+            for alias in (None, "scvm1", "ccvm"):
+                url = f"{base}/system/terminal?ssh={alias or ''}&menu=1"
+                images, _ = capture_page(driver, dict(target, url=url, ssh=alias))
+                check(len(images) == 1 and first_pixel(images[0]) == READY_RGB, f"{alias or 'Cube'} 터미널 증빙 누락")
+    print("Cube, SCVM, and CCVM terminal capture passed for the Cockpit menu and nested canvas.", flush=True)
 
 
 def main():

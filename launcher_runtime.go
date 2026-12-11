@@ -17,7 +17,7 @@ import (
 	"time"
 )
 
-//go:embed browser.py capture_pages.py capture_report.py config.py console_text.py edge_capture.py report.py word_report.py windows_capture.py layout.docx layout.pptx *.example.json
+//go:embed VERSION browser.py capture_pages.py capture_report.py config.py console_text.py edge_capture.py report.py word_report.py windows_capture.py layout.docx layout.pptx *.example.json
 var application embed.FS
 
 //go:embed windows-packages.json
