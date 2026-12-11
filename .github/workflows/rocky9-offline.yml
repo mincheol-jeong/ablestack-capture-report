@@ -184,10 +184,10 @@ jobs:
         run: |
           set -euo pipefail
           installer=("$PWD"/dist/ablestack-capture-report-*.el9_9.x86_64.rpm)
-          test "\${#installer[@]}" = 1
+          test "${#installer[@]}" = 1
           container=$(docker run -d --cap-add SYS_ADMIN \
             --security-opt seccomp=unconfined --security-opt apparmor=unconfined \
-            -v "\${installer[0]}:/installer.rpm:ro" -v "$PWD/linux/test-real-terminal.py:/test-real-terminal.py:ro" \
+            -v "${installer[0]}:/installer.rpm:ro" -v "$PWD/linux/test-real-terminal.py:/test-real-terminal.py:ro" \
             "$ROCKY_99_IMAGE" sleep infinity)
           trap 'docker rm -f "$container" >/dev/null' EXIT
           docker exec -i "$container" bash -s <<'SETUP'
