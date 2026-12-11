@@ -22,7 +22,7 @@ jobs:
           container=$(docker run -d --cap-add SYS_ADMIN \
             --security-opt seccomp=unconfined --security-opt apparmor=unconfined \
             -v "$rpm:/installer.rpm:ro" -v "$PWD/cockpit_probe.py:/probe.py:ro" rockylinux:9.9.20261112 sleep infinity)
-          trap 'docker exec "$container" tail -40 /tmp/cockpit-ws.log || true; docker rm -f "$container" >/dev/null' EXIT
+          trap 'docker rm -f "$container" >/dev/null' EXIT
           docker exec -i "$container" bash -s <<'SETUP'
           set -euo pipefail
           dnf -q -y --setopt=install_weak_deps=False install cockpit-ws cockpit-system dbus-daemon
@@ -36,17 +36,6 @@ jobs:
           mkdir -p /run/dbus
           dbus-daemon --system --fork
           SETUP
-          docker exec -d --user reporttest --env HOME=/home/reporttest --env XDG_RUNTIME_DIR=/home/reporttest/runtime \
-            "$container" bash -c 'exec /usr/libexec/cockpit-ws --local-session "$(command -v cockpit-bridge)" --address 127.0.0.1 --port 9090 >/tmp/cockpit-ws.log 2>&1'
-          docker exec "$container" bash -c 'curl --retry 5 --retry-connrefused --fail --silent http://127.0.0.1:9090/ >/dev/null || { cat /tmp/cockpit-ws.log; exit 1; }'
-          docker exec --user reporttest --env HOME=/home/reporttest "$container" python3 /probe.py stock shell-software
-          docker exec -i "$container" bash -s <<'GRAPHICS'
-          set -euo pipefail
-          dnf -q -y --setopt=install_weak_deps=False install mesa-dri-drivers mesa-libEGL mesa-libGL mesa-vulkan-drivers
-          curl --fail --silent --location --retry 3 \
-            --output /tmp/chrome.zip https://storage.googleapis.com/chrome-for-testing-public/159.0.8154.59/linux64/chrome-linux64.zip
-          python3 -m zipfile -e /tmp/chrome.zip /opt
-          chmod +x /opt/chrome-linux64/chrome /opt/chrome-linux64/chrome_crashpad_handler
-          GRAPHICS
-          docker exec --user reporttest --env HOME=/home/reporttest --env LIBGL_ALWAYS_SOFTWARE=1 \
-            --env EGL_PLATFORM=surfaceless "$container" python3 /probe.py shell-gl shell-vulkan full-chrome
+          docker network disconnect bridge "$container"
+          docker exec --user reporttest --env HOME=/home/reporttest --env XDG_RUNTIME_DIR=/home/reporttest/runtime \
+            "$container" python3 /probe.py stock shell-software
